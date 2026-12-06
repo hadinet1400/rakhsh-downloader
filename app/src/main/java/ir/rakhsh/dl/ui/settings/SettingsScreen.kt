@@ -1,5 +1,7 @@
 package ir.rakhsh.dl.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +34,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -46,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +75,7 @@ import ir.rakhsh.dl.data.prefs.ThemeMode
 import ir.rakhsh.dl.data.prefs.UserAgentMode
 import ir.rakhsh.dl.util.formatBytes
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,9 +86,54 @@ fun SettingsScreen(container: AppContainer) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     var uaDialog by remember { mutableStateOf(false) }
     var showReset by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            busy = true
+            val message = runCatching { container.backup.exportTo(uri) }
+                .fold(
+                    onSuccess = { count ->
+                        context.getString(R.string.backup_export_done, count)
+                    },
+                    onFailure = { context.getString(R.string.backup_failed) },
+                )
+            busy = false
+            snackbar.showSnackbar(message)
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            busy = true
+            val message = runCatching { container.backup.importFrom(uri) }
+                .fold(
+                    onSuccess = { summary ->
+                        context.getString(
+                            R.string.backup_import_done,
+                            summary.queued,
+                            summary.skipped,
+                        )
+                    },
+                    onFailure = { context.getString(R.string.backup_failed) },
+                )
+            busy = false
+            snackbar.showSnackbar(message)
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = {
@@ -352,6 +404,40 @@ fun SettingsScreen(container: AppContainer) {
                     InfoRow(
                         label = stringResource(R.string.pref_free_space),
                         value = formatBytes(viewModel.freeSpaceBytes),
+                    )
+                }
+            }
+
+            item {
+                SettingsCard(title = stringResource(R.string.section_backup)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                exportLauncher.launch("rakhsh-backup.json")
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.backup_export))
+                        }
+                        OutlinedButton(
+                            onClick = { importLauncher.launch(arrayOf("application/json")) },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.backup_import))
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.backup_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                     )
                 }
             }

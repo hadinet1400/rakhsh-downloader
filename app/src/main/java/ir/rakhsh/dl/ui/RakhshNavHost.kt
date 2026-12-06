@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -41,6 +42,7 @@ import ir.rakhsh.dl.AppContainer
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.prefs.AppSettings
 import ir.rakhsh.dl.ui.add.AddDownloadSheet
+import ir.rakhsh.dl.ui.browser.BrowserScreen
 import ir.rakhsh.dl.ui.detail.DetailScreen
 import ir.rakhsh.dl.ui.downloads.DownloadsScreen
 import ir.rakhsh.dl.ui.settings.SettingsScreen
@@ -48,6 +50,7 @@ import kotlinx.coroutines.launch
 
 private object Routes {
     const val DOWNLOADS = "downloads"
+    const val BROWSER = "browser"
     const val SETTINGS = "settings"
     const val DETAIL = "detail/{id}"
 
@@ -92,7 +95,11 @@ fun RakhshNavHost(container: AppContainer) {
         container.shareInbox.value = null
     }
 
-    val showBottomBar = currentRoute == Routes.DOWNLOADS || currentRoute == Routes.SETTINGS
+    val showBottomBar = currentRoute in setOf(
+        Routes.DOWNLOADS,
+        Routes.BROWSER,
+        Routes.SETTINGS,
+    )
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -110,6 +117,18 @@ fun RakhshNavHost(container: AppContainer) {
                         },
                         icon = { Icon(Icons.Filled.Download, contentDescription = null) },
                         label = { Text(stringResource(R.string.tab_downloads)) },
+                    )
+                    NavigationBarItem(
+                        selected = currentRoute == Routes.BROWSER,
+                        onClick = {
+                            navController.navigate(Routes.BROWSER) {
+                                popUpTo(Routes.DOWNLOADS) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(Icons.Filled.Language, contentDescription = null) },
+                        label = { Text(stringResource(R.string.tab_browser)) },
                     )
                     NavigationBarItem(
                         selected = currentRoute == Routes.SETTINGS,
@@ -146,6 +165,16 @@ fun RakhshNavHost(container: AppContainer) {
                                 DownloadRequest(url = link, priority = 1),
                             )
                         }
+                    },
+                )
+            }
+
+            composable(Routes.BROWSER) {
+                BrowserScreen(
+                    initialUrl = "",
+                    onCapture = { captured ->
+                        pendingUrl = captured.url
+                        showAddSheet = true
                     },
                 )
             }

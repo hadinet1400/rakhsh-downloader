@@ -1,0 +1,202 @@
+package ir.rakhsh.dl.data.backup
+
+import android.content.Context
+import android.net.Uri
+import ir.rakhsh.dl.data.db.DownloadDao
+import ir.rakhsh.dl.data.model.Category
+import ir.rakhsh.dl.data.model.DownloadRequest
+import ir.rakhsh.dl.data.prefs.AppSettings
+import ir.rakhsh.dl.data.prefs.SettingsRepository
+import ir.rakhsh.dl.engine.DownloadManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class BackupSummary(
+    val settingsRestored: Boolean = false,
+    val queued: Int = 0,
+    val skipped: Int = 0,
+)
+
+/**
+ * A small, readable JSON backup: preferences plus the list of links.
+ *
+ * Files themselves are never copied; the point is to move a setup between phones quickly.
+ */
+class BackupManager(
+    private val context: Context,
+    private val settings: SettingsRepository,
+    private val dao: DownloadDao,
+    private val manager: DownloadManager,
+) {
+
+    suspend fun exportTo(uri: Uri): Int = withContext(Dispatchers.IO) {
+        val current = settings.settings.first()
+        val downloads = dao.all()
+
+        val root = JSONObject().apply {
+            put("format", FORMAT)
+            put("version", VERSION)
+            put("exportedAt", System.currentTimeMillis())
+            put("settings", settingsJson(current))
+
+            val list = JSONArray()
+            downloads.forEach { entity ->
+                list.put(
+                    JSONObject().apply {
+                        put("url", entity.url)
+                        put("fileName", entity.fileName)
+                        put("category", entity.category.name)
+                        entity.mimeType?.let { put("mimeType", it) }
+                    },
+                )
+            }
+            put("downloads", list)
+        }
+
+        context.contentResolver.openOutputStream(uri)?.use { stream ->
+            stream.write(root.toString(2).toByteArray())
+        } ?: throw IllegalStateException("Could not open the target file")
+
+        downloads.size
+    }
+
+    suspend fun importFrom(uri: Uri): BackupSummary = withContext(Dispatchers.IO) {
+        val text = context.contentResolver.openInputStream(uri)?.use { stream ->
+            readBounded(stream, MAX_BYTES)
+        } ?: throw IllegalStateException("Could not open the backup file")
+
+        val root = JSONObject(text)
+        if (root.optString("format") != FORMAT) {
+            throw IllegalArgumentException("Not a Rakhsh backup")
+        }
+
+        val restored = root.optJSONObject("settings")?.let { json ->
+            runCatching {
+                settings.applyAll(settingsFromJson(json))
+                true
+            }.getOrDefault(false)
+        } ?: false
+
+        var queued = 0
+        var skipped = 0
+        val list = root.optJSONArray("downloads") ?: JSONArray()
+        for (index in 0 until list.length()) {
+            val item = list.optJSONObject(index) ?: continue
+            val url = item.optString("url").takeIf { it.startsWith("http") } ?: continue
+
+            if (dao.countByUrl(url) > 0) {
+                skipped++
+                continue
+            }
+
+            runCatching {
+                manager.enqueue(
+                    DownloadRequest(
+                        url = url,
+                        fileName = item.optString("fileName").takeIf { it.isNotBlank() },
+                        category = runCatching {
+                            Category.valueOf(item.optString("category"))
+                        }.getOrDefault(Category.OTHER),
+                        mimeType = item.optString("mimeType").takeIf { it.isNotBlank() },
+                    ),
+                )
+            }.onSuccess { queued++ }.onFailure { skipped++ }
+        }
+
+        BackupSummary(settingsRestored = restored, queued = queued, skipped = skipped)
+    }
+
+    private fun settingsJson(value: AppSettings): JSONObject = JSONObject().apply {
+        put("maxConcurrent", value.maxConcurrent)
+        put("connections", value.connectionsPerDownload)
+        put("retries", value.retryAttempts)
+        put("bufferKb", value.bufferSizeKb)
+        put("wifiOnly", value.wifiOnly)
+        put("speedLimitKbps", value.speedLimitKbps)
+        put("smartSplit", value.smartSplit)
+        put("autoResume", value.autoResume)
+        put("userAgentMode", value.userAgentMode.name)
+        put("customUserAgent", value.customUserAgent)
+        put("sortOrder", value.sortOrder.name)
+        put("compactList", value.compactList)
+        put("confirmDelete", value.confirmDelete)
+        put("theme", value.themeMode.name)
+        put("accent", value.accent.name)
+        put("dynamicColor", value.dynamicColor)
+        put("amoled", value.amoled)
+        put("notifyProgress", value.notifyProgress)
+        put("vibrate", value.vibrate)
+        put("sound", value.sound)
+        put("openAfterComplete", value.openAfterComplete)
+        put("clipboardPrompt", value.clipboardPrompt)
+        put("scheduleEnabled", value.scheduleEnabled)
+        put("scheduleStartHour", value.scheduleStartHour)
+        put("scheduleEndHour", value.scheduleEndHour)
+        put("chargeOnly", value.chargeOnly)
+    }
+
+    private fun settingsFromJson(json: JSONObject): AppSettings {
+        val defaults = AppSettings()
+        fun enumOf(name: String): String = json.optString(name, "")
+
+        return AppSettings(
+            maxConcurrent = json.optInt("maxConcurrent", defaults.maxConcurrent).coerceIn(1, 5),
+            connectionsPerDownload = json.optInt("connections", defaults.connectionsPerDownload)
+                .coerceIn(1, 32),
+            retryAttempts = json.optInt("retries", defaults.retryAttempts).coerceIn(0, 8),
+            bufferSizeKb = json.optInt("bufferKb", defaults.bufferSizeKb).coerceIn(16, 512),
+            wifiOnly = json.optBoolean("wifiOnly", defaults.wifiOnly),
+            speedLimitKbps = json.optInt("speedLimitKbps", defaults.speedLimitKbps)
+                .coerceIn(0, 50_000),
+            smartSplit = json.optBoolean("smartSplit", defaults.smartSplit),
+            autoResume = json.optBoolean("autoResume", defaults.autoResume),
+            userAgentMode = parseEnum(enumOf("userAgentMode"), defaults.userAgentMode),
+            customUserAgent = json.optString("customUserAgent", defaults.customUserAgent),
+            sortOrder = parseEnum(enumOf("sortOrder"), defaults.sortOrder),
+            compactList = json.optBoolean("compactList", defaults.compactList),
+            confirmDelete = json.optBoolean("confirmDelete", defaults.confirmDelete),
+            themeMode = parseEnum(enumOf("theme"), defaults.themeMode),
+            accent = parseEnum(enumOf("accent"), defaults.accent),
+            dynamicColor = json.optBoolean("dynamicColor", defaults.dynamicColor),
+            amoled = json.optBoolean("amoled", defaults.amoled),
+            notifyProgress = json.optBoolean("notifyProgress", defaults.notifyProgress),
+            vibrate = json.optBoolean("vibrate", defaults.vibrate),
+            sound = json.optBoolean("sound", defaults.sound),
+            openAfterComplete = json.optBoolean("openAfterComplete", defaults.openAfterComplete),
+            clipboardPrompt = json.optBoolean("clipboardPrompt", defaults.clipboardPrompt),
+            scheduleEnabled = json.optBoolean("scheduleEnabled", defaults.scheduleEnabled),
+            scheduleStartHour = json.optInt("scheduleStartHour", defaults.scheduleStartHour)
+                .coerceIn(0, 23),
+            scheduleEndHour = json.optInt("scheduleEndHour", defaults.scheduleEndHour)
+                .coerceIn(0, 23),
+            chargeOnly = json.optBoolean("chargeOnly", defaults.chargeOnly),
+        )
+    }
+
+    /** Reads at most [limit] bytes; a malformed backup must not exhaust memory. */
+    private fun readBounded(stream: java.io.InputStream, limit: Int): String {
+        val buffer = java.io.ByteArrayOutputStream()
+        val chunk = ByteArray(32 * 1024)
+        var total = 0
+        while (true) {
+            val read = stream.read(chunk)
+            if (read <= 0) break
+            total += read
+            if (total > limit) throw IllegalArgumentException("Backup file is too large")
+            buffer.write(chunk, 0, read)
+        }
+        return buffer.toString("UTF-8")
+    }
+
+    private inline fun <reified T : Enum<T>> parseEnum(name: String, fallback: T): T =
+        runCatching { enumValueOf<T>(name) }.getOrDefault(fallback)
+
+    private companion object {
+        const val FORMAT = "rakhsh-backup"
+        const val VERSION = 1
+        const val MAX_BYTES = 4 * 1024 * 1024
+    }
+}

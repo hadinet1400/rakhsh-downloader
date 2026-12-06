@@ -205,6 +205,37 @@ class SettingsRepository(private val context: Context) {
     /** Puts every preference back to its default, keeping the user's downloads untouched. */
     suspend fun resetToDefaults() = edit { it.clear() }
 
+    /** Writes a whole snapshot at once, used when restoring a backup file. */
+    suspend fun applyAll(value: AppSettings) = edit { p ->
+        p[Keys.MAX_CONCURRENT] = value.maxConcurrent
+        p[Keys.CONNECTIONS] = value.connectionsPerDownload
+        p[Keys.RETRIES] = value.retryAttempts
+        p[Keys.BUFFER] = value.bufferSizeKb
+        p[Keys.WIFI_ONLY] = value.wifiOnly
+        p[Keys.SPEED_LIMIT] = value.speedLimitKbps
+        p[Keys.SMART_SPLIT] = value.smartSplit
+        p[Keys.AUTO_RESUME] = value.autoResume
+        p[Keys.UA_MODE] = value.userAgentMode.name
+        p[Keys.UA_CUSTOM] = value.customUserAgent
+        p[Keys.SORT] = value.sortOrder.name
+        p[Keys.COMPACT] = value.compactList
+        p[Keys.CONFIRM_DELETE] = value.confirmDelete
+        p[Keys.THEME] = value.themeMode.name
+        p[Keys.ACCENT] = value.accent.name
+        p[Keys.DYNAMIC_COLOR] = value.dynamicColor
+        p[Keys.AMOLED] = value.amoled
+        p[Keys.NOTIFY] = value.notifyProgress
+        p[Keys.VIBRATE] = value.vibrate
+        p[Keys.SOUND] = value.sound
+        p[Keys.OPEN_AFTER] = value.openAfterComplete
+        p[Keys.NOTIF_ASKED] = value.notificationAsked
+        p[Keys.CLIPBOARD] = value.clipboardPrompt
+        p[Keys.SCHEDULE] = value.scheduleEnabled
+        p[Keys.SCHEDULE_START] = value.scheduleStartHour
+        p[Keys.SCHEDULE_END] = value.scheduleEndHour
+        p[Keys.CHARGE_ONLY] = value.chargeOnly
+    }
+
     private suspend fun edit(block: (MutablePreferences) -> Unit) {
         context.dataStore.edit { block(it) }
     }

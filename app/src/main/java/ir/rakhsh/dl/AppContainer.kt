@@ -2,6 +2,7 @@ package ir.rakhsh.dl
 
 import android.content.Context
 import ir.rakhsh.dl.data.db.DownloadDao
+import ir.rakhsh.dl.data.backup.BackupManager
 import ir.rakhsh.dl.data.db.RakhshDatabase
 import ir.rakhsh.dl.data.prefs.SettingsRepository
 import ir.rakhsh.dl.engine.DownloadEngine
@@ -54,6 +55,10 @@ class AppContainer(context: Context) {
 
     val manager: DownloadManager by lazy {
         DownloadManager(appContext, dao, settings, engine, storage, notifier, network, probe)
+    }
+
+    val backup: BackupManager by lazy {
+        BackupManager(appContext, settings, dao, manager)
     }
 
     /** Links handed over by share intents, consumed by the add sheet. */

@@ -227,4 +227,21 @@
     <string name="hour_more">یک ساعت دیرتر</string>
     <string name="schedule_waiting">در انتظار باز شدن بازهٔ زمانی</string>
     <string name="add_start_many">شروع %1$d دانلود</string>
+    <string name="tab_browser">مرورگر</string>
+    <string name="browser_address_hint">جست‌وجو یا آدرس سایت</string>
+    <string name="browser_back">عقب</string>
+    <string name="browser_forward">جلو</string>
+    <string name="browser_reload">بارگذاری دوباره</string>
+    <string name="browser_idle">صفحه‌ای باز نیست</string>
+    <string name="browser_download_page">دانلود همین صفحه</string>
+    <string name="browser_hint_title">سایت را باز کن، بعد روی فایل بزن</string>
+    <string name="browser_hint_body">هر لینک دانلودی اینجا مستقیم به رخش می‌رود — با نام و حجم واقعی فایل، از قبل پر شده.</string>
+
+    <string name="section_backup">پشتیبان‌گیری</string>
+    <string name="backup_export">خروجی</string>
+    <string name="backup_import">بازیابی</string>
+    <string name="backup_hint">تنظیمات و فهرست لینک‌ها در یک فایل JSON ذخیره می‌شوند. خود فایل‌های دانلودشده داخلش نیستند.</string>
+    <string name="backup_export_done">%1$d لینک ذخیره شد</string>
+    <string name="backup_import_done">%1$d لینک اضافه شد، %2$d رد شد</string>
+    <string name="backup_failed">پشتیبان‌گیری ناموفق بود</string>
 </resources>

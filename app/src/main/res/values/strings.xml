@@ -227,4 +227,21 @@
     <string name="hour_more">One hour later</string>
     <string name="schedule_waiting">Waiting for the schedule to open</string>
     <string name="add_start_many">Start %1$d downloads</string>
+    <string name="tab_browser">Browser</string>
+    <string name="browser_address_hint">Search or type an address</string>
+    <string name="browser_back">Back in history</string>
+    <string name="browser_forward">Forward in history</string>
+    <string name="browser_reload">Reload</string>
+    <string name="browser_idle">No page open</string>
+    <string name="browser_download_page">Download this page</string>
+    <string name="browser_hint_title">Open a site, then tap a file</string>
+    <string name="browser_hint_body">Any download link here goes straight into Rakhsh — with the real file name and size already filled in.</string>
+
+    <string name="section_backup">Backup</string>
+    <string name="backup_export">Export</string>
+    <string name="backup_import">Import</string>
+    <string name="backup_hint">Settings and the list of links go into one JSON file. Downloaded files are not included.</string>
+    <string name="backup_export_done">Exported %1$d links</string>
+    <string name="backup_import_done">%1$d links added, %2$d skipped</string>
+    <string name="backup_failed">Backup failed</string>
 </resources>
