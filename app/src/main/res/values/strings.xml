@@ -121,4 +121,55 @@
     <string name="permission_notif_body">Rakhsh needs them to show progress and finish alerts.</string>
     <string name="permission_notif_allow">Allow</string>
     <string name="permission_notif_later">Later</string>
+
+    <string name="action_sort">Sort</string>
+    <string name="action_clear_completed">Clear completed</string>
+    <string name="action_save">Save</string>
+
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_oldest">Oldest first</string>
+    <string name="sort_name">By name</string>
+    <string name="sort_size">Largest first</string>
+
+    <string name="toast_deleted">Deleted</string>
+    <string name="toast_undo">Undo</string>
+
+    <string name="section_list">List and behaviour</string>
+    <string name="section_network">Network and browser</string>
+
+    <string name="pref_retry">Retry attempts</string>
+    <string name="pref_retry_desc">How many times a dropped connection is retried before failing.</string>
+    <string name="pref_buffer">Read buffer</string>
+    <string name="pref_buffer_desc">Larger buffers help on fast links, smaller ones on weak phones.</string>
+    <string name="pref_auto_resume">Resume automatically</string>
+    <string name="pref_auto_resume_desc">Pick the queue back up when the network returns or the app starts.</string>
+    <string name="pref_sort">Sort downloads</string>
+    <string name="pref_compact">Compact rows</string>
+    <string name="pref_compact_desc">Fit more downloads on screen.</string>
+    <string name="pref_confirm_delete">Confirm before deleting files</string>
+    <string name="pref_confirm_delete_desc">Ask first when the file itself will be removed.</string>
+    <string name="pref_accent">Accent colour</string>
+    <string name="pref_accent_disabled">Turn off dynamic colour to choose an accent.</string>
+    <string name="pref_user_agent">Browser identity</string>
+    <string name="pref_storage">Save location</string>
+
+    <string name="ua_default">Rakhsh</string>
+    <string name="ua_desktop">Desktop Chrome</string>
+    <string name="ua_custom">Custom</string>
+    <string name="ua_not_set">No custom value set yet</string>
+    <string name="ua_dialog_title">Custom User-Agent</string>
+    <string name="ua_dialog_body">Some servers reject unknown clients. Paste the value they expect.</string>
+
+    <string name="clear_completed_title">Clear completed?</string>
+    <string name="clear_completed_body">Remove finished downloads from the list. Choose whether the files stay on the phone.</string>
+    <string name="clear_completed_rows">Remove rows only</string>
+    <string name="clear_completed_files">Remove rows and files</string>
+
+    <string name="error_http">The server answered %1$s</string>
+    <string name="error_network">Network dropped or the server did not answer</string>
+    <string name="error_incomplete">The connection ended before the file finished</string>
+    <string name="error_no_size">The server did not report a file size</string>
+    <string name="error_range">This server does not support partial downloads</string>
+    <string name="error_storage">Could not write the file to storage</string>
+    <string name="error_unknown">Something went wrong</string>
 </resources>

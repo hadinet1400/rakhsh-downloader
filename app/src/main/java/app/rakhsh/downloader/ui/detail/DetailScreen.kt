@@ -62,6 +62,7 @@ import app.rakhsh.downloader.data.model.DownloadStatus
 import app.rakhsh.downloader.ui.components.CategoryBadge
 import app.rakhsh.downloader.ui.components.PartsBar
 import app.rakhsh.downloader.ui.components.SpeedChart
+import app.rakhsh.downloader.ui.components.errorLabel
 import app.rakhsh.downloader.util.formatBytes
 import app.rakhsh.downloader.util.formatDate
 import app.rakhsh.downloader.util.formatEta
@@ -139,9 +140,17 @@ fun DetailScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = statusLabel(status),
+                        text = if (status == DownloadStatus.FAILED) {
+                            errorLabel(entity!!.errorMessage)
+                        } else {
+                            statusLabel(status)
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (status == DownloadStatus.FAILED) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                 }
             }

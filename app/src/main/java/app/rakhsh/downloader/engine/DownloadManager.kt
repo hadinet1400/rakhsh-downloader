@@ -62,7 +62,8 @@ class DownloadManager(
     fun restore() {
         scope.launch {
             dao.requeueStale()
-            pump()
+            val config = settings.settings.first()
+            if (config.autoResume) pump()
         }
     }
 
@@ -132,7 +133,7 @@ class DownloadManager(
         storage.discard(entity?.localPath)
     }
 
-    suspend fun delete(id: Long, deleteFile: Boolean) {
+    suspend fun delete(id: Long, deleteFile: Boolean): DownloadEntity? {
         dao.updateStatus(id, DownloadStatus.CANCELED)
         jobs[id]?.cancelAndJoin()
         jobs.remove(id)
@@ -143,6 +144,25 @@ class DownloadManager(
         _live.update { it - id }
         latestParts.remove(id)
         if (deleteFile) storage.discard(entity?.localPath)
+        return entity
+    }
+
+    /** Re-inserts a row the user just removed, keeping its id so history stays intact. */
+    suspend fun restoreRow(entity: DownloadEntity) {
+        dao.insert(entity)
+        pump()
+    }
+
+    suspend fun clearCompleted(deleteFiles: Boolean) {
+        val finished = dao.completed()
+        finished.forEach { entity ->
+            jobs[entity.id]?.cancelAndJoin()
+            jobs.remove(entity.id)
+            latestParts.remove(entity.id)
+            _live.update { it - entity.id }
+            if (deleteFiles) storage.discard(entity.localPath)
+        }
+        dao.deleteCompleted()
     }
 
     suspend fun retry(id: Long) {
@@ -173,7 +193,9 @@ class DownloadManager(
 
     fun onNetworkChanged(online: Boolean) {
         if (!online) return
-        scope.launch { pump() }
+        scope.launch {
+            if (settings.settings.first().autoResume) pump()
+        }
     }
 
     private fun networkReady(config: AppSettings): Boolean =
@@ -267,6 +289,9 @@ class DownloadManager(
                     connections = config.connectionsPerDownload,
                     smartSplit = config.smartSplit,
                     speedLimitBps = config.speedLimitKbps.toLong() * 1024L,
+                    retryAttempts = config.retryAttempts,
+                    bufferSize = config.bufferSizeKb * 1024,
+                    userAgent = config.userAgent,
                 ),
                 callbacks = callbacks,
             )
@@ -300,7 +325,7 @@ class DownloadManager(
                     dao.updateStatus(
                         entity.id,
                         DownloadStatus.FAILED,
-                        error.message ?: error.javaClass.simpleName,
+                        ErrorCodes.from(error),
                     )
                 }
             }

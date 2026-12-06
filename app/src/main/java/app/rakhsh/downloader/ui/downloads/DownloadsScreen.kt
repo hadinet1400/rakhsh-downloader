@@ -20,10 +20,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -33,11 +39,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +65,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.rakhsh.downloader.AppContainer
 import app.rakhsh.downloader.R
+import app.rakhsh.downloader.data.prefs.SortOrder
 import app.rakhsh.downloader.ui.components.DownloadRow
 import app.rakhsh.downloader.ui.components.EmptyState
 import app.rakhsh.downloader.util.formatSpeed
@@ -69,10 +81,32 @@ fun DownloadsScreen(
         factory = viewModelFactory { initializer { DownloadsViewModel(container) } },
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val undo by viewModel.undo.collectAsStateWithLifecycle()
+
     var searchActive by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var sortOpen by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
+    var pendingDeleteFile by remember { mutableStateOf<Long?>(null) }
+
+    val snackbar = remember { SnackbarHostState() }
+    val deletedMessage = stringResource(R.string.toast_deleted)
+    val undoLabel = stringResource(R.string.toast_undo)
+
+    LaunchedEffect(undo) {
+        if (undo == null) return@LaunchedEffect
+        val result = snackbar.showSnackbar(
+            message = deletedMessage,
+            actionLabel = undoLabel,
+            withDismissAction = true,
+            duration = androidx.compose.material3.SnackbarDuration.Short,
+        )
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.dismissUndo()
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             if (searchActive) {
                 TopAppBar(
@@ -127,6 +161,44 @@ fun DownloadsScreen(
                         IconButton(onClick = { searchActive = true }) {
                             Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
                         }
+                        Box {
+                            IconButton(onClick = { sortOpen = true }) {
+                                Icon(Icons.Filled.Sort, contentDescription = stringResource(R.string.action_sort))
+                            }
+                            DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
+                                SortOrder.entries.forEach { order ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(sortLabel(order))) },
+                                        leadingIcon = {
+                                            if (state.sortOrder == order) {
+                                                Icon(Icons.Filled.Check, contentDescription = null)
+                                            }
+                                        },
+                                        onClick = {
+                                            sortOpen = false
+                                            viewModel.setSortOrder(order)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(
+                                    Icons.Filled.MoreVert,
+                                    contentDescription = stringResource(R.string.action_more),
+                                )
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_clear_completed)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        confirmClear = true
+                                    },
+                                )
+                            }
+                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background,
@@ -173,7 +245,7 @@ fun DownloadsScreen(
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (state.compact) 6.dp else 10.dp),
                 ) {
                     items(items = state.items, key = { it.id }) { item ->
                         DownloadRow(
@@ -184,13 +256,66 @@ fun DownloadsScreen(
                             onRetry = { viewModel.retry(item.id) },
                             onCancel = { viewModel.cancel(item.id) },
                             onDelete = { viewModel.delete(item.id) },
-                            onDeleteWithFile = { viewModel.deleteWithFile(item.id) },
+                            onDeleteWithFile = {
+                                if (state.confirmDelete) {
+                                    pendingDeleteFile = item.id
+                                } else {
+                                    viewModel.deleteWithFile(item.id)
+                                }
+                            },
+                            compact = state.compact,
                         )
                     }
                 }
             }
         }
     }
+
+    if (pendingDeleteFile != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDeleteFile = null },
+            title = { Text(stringResource(R.string.action_delete_file)) },
+            text = { Text(stringResource(R.string.delete_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeleteFile?.let { viewModel.deleteWithFile(it) }
+                    pendingDeleteFile = null
+                }) { Text(stringResource(R.string.action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteFile = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(R.string.clear_completed_title)) },
+            text = { Text(stringResource(R.string.clear_completed_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClear = false
+                    viewModel.clearCompleted(deleteFiles = false)
+                }) { Text(stringResource(R.string.clear_completed_rows)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    confirmClear = false
+                    viewModel.clearCompleted(deleteFiles = true)
+                }) { Text(stringResource(R.string.clear_completed_files)) }
+            },
+        )
+    }
+}
+
+private fun sortLabel(order: SortOrder): Int = when (order) {
+    SortOrder.NEWEST -> R.string.sort_newest
+    SortOrder.OLDEST -> R.string.sort_oldest
+    SortOrder.NAME -> R.string.sort_name
+    SortOrder.SIZE -> R.string.sort_size
 }
 
 @Composable

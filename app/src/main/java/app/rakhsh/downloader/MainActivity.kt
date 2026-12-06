@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
                 darkTheme = darkTheme,
                 dynamicColor = settings.dynamicColor,
                 amoled = settings.amoled,
+                accent = settings.accent,
             ) {
                 RakhshNavHost(container = container)
             }

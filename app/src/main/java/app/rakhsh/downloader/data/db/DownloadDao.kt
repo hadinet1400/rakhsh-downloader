@@ -35,6 +35,12 @@ interface DownloadDao {
     @Query("DELETE FROM downloads WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("SELECT * FROM downloads WHERE status = 'COMPLETED'")
+    suspend fun completed(): List<DownloadEntity>
+
+    @Query("DELETE FROM downloads WHERE status = 'COMPLETED'")
+    suspend fun deleteCompleted()
+
     @Query(
         "UPDATE downloads SET status = :status, downloadedBytes = :downloaded, " +
             "totalBytes = :total, errorMessage = :error WHERE id = :id",

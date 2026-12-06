@@ -2,10 +2,10 @@ package app.rakhsh.downloader.engine
 
 import java.io.IOException
 import java.net.URLDecoder
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 data class ProbeResult(
     val length: Long,
@@ -18,9 +18,9 @@ data class ProbeResult(
 
 class HttpProbe(private val client: OkHttpClient) {
 
-    suspend fun probe(url: String): ProbeResult = withContext(Dispatchers.IO) {
+    suspend fun probe(url: String, userAgent: String? = null): ProbeResult = withContext(Dispatchers.IO) {
         val head = runCatching {
-            client.newCall(Request.Builder().url(url).head().build()).execute()
+            client.newCall(request(url, userAgent).head().build()).execute()
         }.getOrNull()
 
         head?.use { response ->
@@ -37,16 +37,16 @@ class HttpProbe(private val client: OkHttpClient) {
             }
         }
 
+        // Some hosts answer HEAD with 405 or a bogus length; a one-byte range is the reliable probe.
         val get = client.newCall(
-            Request.Builder()
-                .url(url)
+            request(url, userAgent)
                 .header("Range", "bytes=0-0")
                 .build(),
         ).execute()
 
         get.use { response ->
             if (!response.isSuccessful && response.code != 206) {
-                throw IOException("Server answered ${response.code}")
+                throw IOException("HTTP ${response.code}")
             }
             val contentRange = response.header("Content-Range")
             val total = contentRange?.substringAfterLast('/')?.toLongOrNull()
@@ -61,6 +61,12 @@ class HttpProbe(private val client: OkHttpClient) {
                 fileName = response.header("Content-Disposition")?.let(::parseFileName),
             )
         }
+    }
+
+    private fun request(url: String, userAgent: String?): Request.Builder {
+        val builder = Request.Builder().url(url)
+        if (userAgent != null) builder.header("User-Agent", userAgent)
+        return builder
     }
 
     private fun parseFileName(header: String): String? {

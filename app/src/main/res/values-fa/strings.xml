@@ -121,4 +121,55 @@
     <string name="permission_notif_body">رخش برای نمایش پیشرفت و اعلام پایان به آن نیاز دارد.</string>
     <string name="permission_notif_allow">اجازه می‌دهم</string>
     <string name="permission_notif_later">بعداً</string>
+
+    <string name="action_sort">مرتب‌سازی</string>
+    <string name="action_clear_completed">پاک کردن تکمیل‌شده‌ها</string>
+    <string name="action_save">ذخیره</string>
+
+    <string name="sort_newest">تازه‌ترین</string>
+    <string name="sort_oldest">قدیمی‌ترین</string>
+    <string name="sort_name">بر اساس نام</string>
+    <string name="sort_size">بزرگ‌ترین</string>
+
+    <string name="toast_deleted">حذف شد</string>
+    <string name="toast_undo">بازگرداندن</string>
+
+    <string name="section_list">فهرست و رفتار</string>
+    <string name="section_network">شبکه و مرورگر</string>
+
+    <string name="pref_retry">تعداد تلاش مجدد</string>
+    <string name="pref_retry_desc">هر بار اتصال قطع شود، چند بار دیگر تلاش کند.</string>
+    <string name="pref_buffer">بافر خواندن</string>
+    <string name="pref_buffer_desc">بافر بزرگ‌تر روی اینترنت پرسرعت بهتر است، کوچک‌تر روی گوشی ضعیف.</string>
+    <string name="pref_auto_resume">ادامهٔ خودکار</string>
+    <string name="pref_auto_resume_desc">وقتی شبکه برگشت یا اپ باز شد، صف خودش ادامه پیدا کند.</string>
+    <string name="pref_sort">ترتیب نمایش</string>
+    <string name="pref_compact">ردیف‌های فشرده</string>
+    <string name="pref_compact_desc">دانلودهای بیشتری در صفحه جا شود.</string>
+    <string name="pref_confirm_delete">تأیید قبل از حذف فایل</string>
+    <string name="pref_confirm_delete_desc">وقتی خود فایل هم حذف می‌شود، اول بپرسد.</string>
+    <string name="pref_accent">رنگ تأکیدی</string>
+    <string name="pref_accent_disabled">برای انتخاب رنگ، رنگ داینامیک را خاموش کن.</string>
+    <string name="pref_user_agent">هویت مرورگر</string>
+    <string name="pref_storage">محل ذخیره</string>
+
+    <string name="ua_default">رخش</string>
+    <string name="ua_desktop">کروم دسکتاپ</string>
+    <string name="ua_custom">دلخواه</string>
+    <string name="ua_not_set">هنوز مقدار دلخواهی ثبت نشده</string>
+    <string name="ua_dialog_title">User-Agent دلخواه</string>
+    <string name="ua_dialog_body">بعضی سرورها کلاینت ناشناس را رد می‌کنند. مقداری که می‌خواهند را بچسبان.</string>
+
+    <string name="clear_completed_title">تکمیل‌شده‌ها پاک شوند؟</string>
+    <string name="clear_completed_body">دانلودهای تمام‌شده از فهرست حذف می‌شوند. خودت انتخاب کن فایل‌ها روی گوشی بمانند یا نه.</string>
+    <string name="clear_completed_rows">فقط از فهرست حذف شود</string>
+    <string name="clear_completed_files">فهرست و فایل‌ها حذف شوند</string>
+
+    <string name="error_http">سرور پاسخ %1$s داد</string>
+    <string name="error_network">شبکه قطع شد یا سرور جواب نداد</string>
+    <string name="error_incomplete">اتصال پیش از پایان فایل قطع شد</string>
+    <string name="error_no_size">سرور حجم فایل را اعلام نکرد</string>
+    <string name="error_range">این سرور دانلود بخش‌بخش را پشتیبانی نمی‌کند</string>
+    <string name="error_storage">نوشتن فایل روی حافظه ناموفق بود</string>
+    <string name="error_unknown">خطای نامشخص رخ داد</string>
 </resources>

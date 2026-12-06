@@ -25,6 +25,9 @@ data class EngineConfig(
     val connections: Int,
     val smartSplit: Boolean,
     val speedLimitBps: Long,
+    val retryAttempts: Int = 4,
+    val bufferSize: Int = 64 * 1024,
+    val userAgent: String? = null,
 )
 
 data class EngineMetadata(
@@ -72,7 +75,7 @@ class DownloadEngine(
     ): EngineResult {
         callbacks.onStatus(DownloadStatus.CONNECTING)
 
-        val probed = probe.probe(entity.url)
+        val probed = probe.probe(entity.url, config.userAgent)
         val total = probed.length.takeIf { it > 0 } ?: entity.totalBytes
         if (total <= 0) throw IOException("The server did not report a file size")
 
@@ -126,7 +129,14 @@ class DownloadEngine(
                             if (part.done) continue
                             inFlight.add(index)
                             try {
-                                downloadPart(entity, handle.target, part, probed.ranges, limiter) { bytes ->
+                                downloadPart(
+                                    entity = entity,
+                                    target = handle.target,
+                                    part = part,
+                                    ranges = probed.ranges,
+                                    limiter = limiter,
+                                    config = config,
+                                ) { bytes ->
                                     moved.addAndGet(bytes)
                                 }
                             } finally {
@@ -235,16 +245,19 @@ class DownloadEngine(
         part: MutablePart,
         ranges: Boolean,
         limiter: RateLimiter,
+        config: EngineConfig,
         onBytes: (Long) -> Unit,
     ) {
         var position = part.start + part.downloaded
         var attempt = 0
-        val buffer = ByteArray(BUFFER_SIZE)
+        val buffer = ByteArray(config.bufferSize.coerceIn(MIN_BUFFER, MAX_BUFFER))
+        val maxAttempts = config.retryAttempts.coerceAtLeast(0)
 
         while (position <= part.end) {
             if (!currentCoroutineContext().isActive) return
 
             val builder = Request.Builder().url(entity.url)
+            config.userAgent?.let { builder.header("User-Agent", it) }
             if (ranges) {
                 builder.header("Range", "bytes=$position-${part.end}")
                 val validator = entity.etag ?: entity.lastModified
@@ -254,7 +267,7 @@ class DownloadEngine(
             val response = try {
                 client.newCall(builder.build()).execute()
             } catch (io: IOException) {
-                if (++attempt > MAX_ATTEMPTS) throw io
+                if (++attempt > maxAttempts) throw io
                 delay(backoffMs(attempt))
                 continue
             }
@@ -298,7 +311,7 @@ class DownloadEngine(
                 }
             } finally {
                 if (dropped) {
-                    if (++attempt > MAX_ATTEMPTS) {
+                    if (++attempt > maxAttempts) {
                         throw IOException("The connection kept dropping")
                     }
                     delay(backoffMs(attempt))
@@ -332,8 +345,8 @@ class DownloadEngine(
     }
 
     private companion object {
-        const val BUFFER_SIZE = 64 * 1024
-        const val MAX_ATTEMPTS = 4
+        const val MIN_BUFFER = 16 * 1024
+        const val MAX_BUFFER = 512 * 1024
         const val PROGRESS_INTERVAL_MS = 500L
         const val PERSIST_INTERVAL_MS = 2000L
     }

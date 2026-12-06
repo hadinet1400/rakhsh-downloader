@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import app.rakhsh.downloader.R
 import app.rakhsh.downloader.data.model.DownloadItem
 import app.rakhsh.downloader.data.model.DownloadStatus
+import app.rakhsh.downloader.engine.ErrorCodes
 import app.rakhsh.downloader.util.formatBytes
 import app.rakhsh.downloader.util.formatEta
 import app.rakhsh.downloader.util.formatSpeed
@@ -49,23 +50,25 @@ fun DownloadRow(
     onDelete: () -> Unit,
     onDeleteWithFile: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
+    val vertical = if (compact) 8.dp else 12.dp
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(if (compact) 16.dp else 20.dp))
             .clickable(onClick = onOpen),
         color = scheme.surface,
         tonalElevation = 1.dp,
     ) {
         Row(
-            modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = vertical, bottom = vertical),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CategoryBadge(item.category)
+            CategoryBadge(item.category, size = if (compact) 36.dp else 44.dp)
             Spacer(Modifier.width(12.dp))
 
             Column(Modifier.weight(1f)) {
@@ -75,7 +78,7 @@ fun DownloadRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(if (compact) 1.dp else 3.dp))
                 Text(
                     text = statusLine(item),
                     style = MaterialTheme.typography.bodySmall,
@@ -84,7 +87,7 @@ fun DownloadRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (item.status != DownloadStatus.COMPLETED) {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(if (compact) 5.dp else 8.dp))
                     LinearProgressIndicator(
                         progress = { item.progress },
                         modifier = Modifier
@@ -189,7 +192,25 @@ private fun statusLine(item: DownloadItem): String {
         DownloadStatus.COMPLETED ->
             "${formatBytes(item.total)} · ${stringResource(R.string.status_completed)}"
 
-        DownloadStatus.FAILED -> item.errorMessage ?: stringResource(R.string.status_failed)
+        DownloadStatus.FAILED -> errorLabel(item.errorMessage)
         DownloadStatus.CANCELED -> stringResource(R.string.status_canceled)
+    }
+}
+
+/** Stored errors are stable codes, so the sentence follows the UI language. */
+@Composable
+fun errorLabel(code: String?): String {
+    val httpStatus = ErrorCodes.httpStatus(code)
+    if (httpStatus != null) return stringResource(R.string.error_http, httpStatus)
+
+    return when (code) {
+        ErrorCodes.NETWORK -> stringResource(R.string.error_network)
+        ErrorCodes.INCOMPLETE -> stringResource(R.string.error_incomplete)
+        ErrorCodes.NO_SIZE -> stringResource(R.string.error_no_size)
+        ErrorCodes.RANGE -> stringResource(R.string.error_range)
+        ErrorCodes.STORAGE -> stringResource(R.string.error_storage)
+        ErrorCodes.UNKNOWN, null -> stringResource(R.string.error_unknown)
+        // Older rows stored a raw message; showing it is better than hiding the reason.
+        else -> code
     }
 }

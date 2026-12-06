@@ -3,10 +3,12 @@ package app.rakhsh.downloader.ui.downloads
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.rakhsh.downloader.AppContainer
+import app.rakhsh.downloader.data.db.DownloadEntity
 import app.rakhsh.downloader.data.model.Category
 import app.rakhsh.downloader.data.model.DownloadItem
 import app.rakhsh.downloader.data.model.DownloadRequest
 import app.rakhsh.downloader.data.model.DownloadStatus
+import app.rakhsh.downloader.data.prefs.SortOrder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +25,9 @@ data class DownloadsUiState(
     val activeCount: Int = 0,
     val totalSpeed: Long = 0,
     val pausedAll: Boolean = false,
+    val compact: Boolean = false,
+    val sortOrder: SortOrder = SortOrder.NEWEST,
+    val confirmDelete: Boolean = true,
     val loading: Boolean = true,
 )
 
@@ -31,15 +36,24 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
     private val filter = MutableStateFlow(DownloadFilter.ALL)
     private val query = MutableStateFlow("")
 
+    private val _undo = MutableStateFlow<DownloadEntity?>(null)
+    val undo: StateFlow<DownloadEntity?> = _undo
+
     val state: StateFlow<DownloadsUiState> = combine(
         container.dao.observeAll(),
         container.manager.live,
         filter,
         query,
-        container.manager.pausedAll,
-    ) { rows, live, currentFilter, currentQuery, pausedAll ->
+        combine(container.manager.pausedAll, container.settings.settings) { paused, settings ->
+            paused to settings
+        },
+    ) { rows, live, currentFilter, currentQuery, queue ->
+        val (pausedAll, settings) = queue
         val all = rows.map { DownloadItem.from(it, live[it.id]) }
-        val visible = all.filter { matchesFilter(it, currentFilter) && matchesQuery(it, currentQuery) }
+        val visible = all
+            .filter { matchesFilter(it, currentFilter) && matchesQuery(it, currentQuery) }
+            .sortedWith(comparatorFor(settings.sortOrder))
+
         DownloadsUiState(
             items = visible,
             filter = currentFilter,
@@ -47,6 +61,9 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
             activeCount = all.count { it.status.isActive || it.status == DownloadStatus.QUEUED },
             totalSpeed = all.filter { it.status.isActive }.sumOf { it.speedBps },
             pausedAll = pausedAll,
+            compact = settings.compactList,
+            sortOrder = settings.sortOrder,
+            confirmDelete = settings.confirmDelete,
             loading = false,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DownloadsUiState())
@@ -57,6 +74,10 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setQuery(value: String) {
         query.value = value
+    }
+
+    fun setSortOrder(value: SortOrder) = viewModelScope.launch {
+        container.settings.setSortOrder(value)
     }
 
     fun addDownload(url: String, name: String?, category: Category): Boolean {
@@ -82,9 +103,27 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun cancel(id: Long) = viewModelScope.launch { container.manager.cancel(id) }
 
-    fun delete(id: Long) = viewModelScope.launch { container.manager.delete(id, deleteFile = false) }
+    fun delete(id: Long) = viewModelScope.launch {
+        _undo.value = container.manager.delete(id, deleteFile = false)
+    }
 
-    fun deleteWithFile(id: Long) = viewModelScope.launch { container.manager.delete(id, deleteFile = true) }
+    fun deleteWithFile(id: Long) = viewModelScope.launch {
+        container.manager.delete(id, deleteFile = true)
+        _undo.value = null
+    }
+
+    fun undoDelete() = viewModelScope.launch {
+        _undo.value?.let { container.manager.restoreRow(it) }
+        _undo.value = null
+    }
+
+    fun dismissUndo() {
+        _undo.value = null
+    }
+
+    fun clearCompleted(deleteFiles: Boolean) = viewModelScope.launch {
+        container.manager.clearCompleted(deleteFiles)
+    }
 
     fun pauseAll() = viewModelScope.launch { container.manager.pauseAll() }
 
@@ -105,5 +144,12 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
         if (value.isBlank()) return true
         return item.fileName.contains(value, ignoreCase = true) ||
             item.url.contains(value, ignoreCase = true)
+    }
+
+    private fun comparatorFor(order: SortOrder): Comparator<DownloadItem> = when (order) {
+        SortOrder.NEWEST -> compareByDescending { it.createdAt }
+        SortOrder.OLDEST -> compareBy { it.createdAt }
+        SortOrder.NAME -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.fileName }
+        SortOrder.SIZE -> compareByDescending { it.total }
     }
 }
