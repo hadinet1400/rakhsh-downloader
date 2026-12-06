@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_violet">#6C4DF6</color>
+    <color name="brand_cyan">#22D3EE</color>
+    <color name="brand_ink">#121016</color>
+
+    <color name="window_bg">#FBF8FF</color>
+    <color name="window_bg_dark">#121016</color>
+</resources>

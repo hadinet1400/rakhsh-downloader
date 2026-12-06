@@ -1,0 +1,117 @@
+<div align="center">
+
+<img src="docs/icon.png" width="112" alt="Rakhsh icon" />
+
+# رخش · Rakhsh
+
+**دانلودمنیجر اندروید، نوشته‌شده با کاتلین و Jetpack Compose**
+
+سریع · بی‌صدا · بدون تبلیغ · فارسی‌محور
+
+</div>
+
+---
+
+## چرا رخش؟
+
+بیشتر دانلودمنیجرها یک کار را خوب انجام می‌دهند: شروع دانلود. رخش روی سه چیزی ساخته شده که کاربر واقعاً حسشان می‌کند:
+
+1. **سرعت واقعی** — فایل به قطعه‌های کوچک تقسیم می‌شود و اتصال‌ها از یک صف مشترک کار می‌گیرند؛ هیچ اتصالی بیکار نمی‌ماند تا قطعهٔ کند تمام شود.
+2. **هیچ‌وقت گم نمی‌شود** — بایت‌های هر قطعه جداگانه ذخیره می‌شوند. گوشی ری‌استارت شود، اپ kill شود یا شبکه قطع شود، از همان بایت ادامه می‌دهد. اگر فایل روی سرور عوض شده باشد (ETag / Last-Modified)، به‌جای فایل خراب از نو شروع می‌کند.
+3. **صفر اصطکاک** — از هر اپی Share کن، یا لینک را در مرورگر با رخش باز کن. فرم طولانی ندارد.
+
+## قابلیت‌های نسخهٔ ۰.۱
+
+### موتور دانلود
+- دانلود چندبخشی با ۱ تا ۳۲ اتصال برای هر فایل
+- تقسیم هوشمند: صف کار مشترک + قطعه‌های ۱ مگابایتی تا ۲۵۶ قطعه
+- ادامه‌پذیری دقیق در سطح بایت با اعتبارسنجی `ETag` / `Last-Modified`
+- تلاش مجدد با backoff نمایی و مقاومت در برابر قطعی اتصال
+- محدودیت سرعت سراسری (KB/s)
+- ذخیرهٔ مستقیم در `Downloads/Rakhsh` با MediaStore؛ بدون درخواست دسترسی حافظه در اندروید ۱۰+
+- پیش‌تخصیص فایل تا خطای «حافظه پر شد» همان اول مشخص شود
+
+### صف و سرویس
+- سقف دانلود هم‌زمان (۱ تا ۵)
+- فقط وای‌فای + ادامهٔ خودکار وقتی وای‌فای برگشت
+- Foreground Service از نوع `dataSync` با اعلان پیشرفت و دکمهٔ توقف/ادامهٔ همه
+- ادامهٔ صف بعد از ری‌استارت گوشی
+
+### رابط کاربری
+- Material 3 با رنگ داینامیک، تم روشن/تاریک/سیاه مطلق
+- RTL کامل + فونت وزیرمتن
+- نقشهٔ اتصال‌ها: هر قطعه یک نوار، وضعیتش را می‌بینی
+- نمودار سرعت زنده در صفحهٔ جزئیات
+- فیلتر (همه/فعال/متوقف/تکمیل/خطا) و جست‌وجوی فوری
+- Share Target و deep link `rakhsh://add`
+
+### حریم خصوصی
+- بدون تبلیغ، بدون تلمتری، بدون حساب کاربری
+- همهٔ داده‌ها روی گوشی می‌ماند
+
+## ساختار پروژه
+
+```
+app/src/main/java/app/rakhsh/downloader/
+├── engine/       موتور دانلود، صف، سرویس پیش‌زمینه، اعلان
+│   ├── DownloadEngine.kt      تقسیم و انتقال موازی
+│   ├── DownloadManager.kt     صف، چرخهٔ عمر، هم‌گام‌سازی با دیتابیس
+│   ├── DownloadService.kt     foreground service
+│   ├── HttpProbe.kt           HEAD/Range و استخراج نام فایل
+│   └── RateLimiter.kt         token bucket مشترک
+├── storage/      نوشتن seekable در MediaStore یا فایل
+├── data/         Room (دانلودها + قطعه‌ها) و DataStore (تنظیمات)
+├── ui/           Compose: دانلودها، جزئیات، افزودن، تنظیمات
+└── util/         قالب‌بندی، URL، شبکه
+```
+
+## بیلد
+
+### روی گیت‌هاب (پیشنهادی)
+هر push روی `main` یک APK دیباگ می‌سازد:
+
+1. مخزن را به گیت‌هاب push کنید.
+2. تب **Actions** → ورک‌فلوی **Build APK** → فایل `rakhsh-debug-apk` را از بخش Artifacts دانلود کنید.
+
+### روی سیستم خودتان
+```bash
+# نیاز: JDK 17 و Android SDK (compileSdk 35)
+./gradlew assembleDebug
+# خروجی: app/build/outputs/apk/debug/app-debug.apk
+```
+
+برای نسخهٔ release امضاشده، فایل `keystore.properties` را در ریشه بسازید:
+
+```properties
+storeFile=release.jks
+storePassword=...
+keyAlias=rakhsh
+keyPassword=...
+```
+
+سپس:
+```bash
+./gradlew assembleRelease
+```
+
+## نقشهٔ راه
+
+| نسخه | محتوا |
+|---|---|
+| **۰.۲** | مرورگر داخلی سبک و شکار لینک، زمان‌بندی شروع/توقف، چک‌سام، ویجت و کاشی تنظیمات سریع |
+| **۰.۵** | HLS/DASH با ادغام Media3، پوشهٔ سفارشی با SAF، پشتیبان‌گیری تنظیمات |
+| **۱.۰** | تورنت به‌صورت ماژول جدا، پشتیبان ابری WebDAV، نسخهٔ ویژه |
+
+جزئیات در [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## مجوز
+
+MIT — [LICENSE](LICENSE)
+
+---
+
+## English summary
+
+**Rakhsh** is a fast, ad-free Android download manager written in Kotlin with Jetpack Compose. It splits files into chunks pulled from a shared work queue, persists per-chunk byte offsets for exact resume, validates with `ETag`/`Last-Modified`, writes straight into `Downloads/Rakhsh` through MediaStore, and ships a Material 3 UI with full RTL and a Persian-first design.
+
+Build: `./gradlew assembleDebug` (JDK 17, compileSdk 35). CI builds a debug APK on every push to `main`.
