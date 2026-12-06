@@ -75,55 +75,6 @@ fun SegmentedProgress(
 }
 
 @Composable
-fun PartsBar(
-    parts: List<DownloadPartEntity>,
-    modifier: Modifier = Modifier,
-    height: Dp = 8.dp,
-) {
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
-    val activeColor = MaterialTheme.colorScheme.primary
-    val doneColor = MaterialTheme.colorScheme.secondary
-
-    Canvas(modifier.fillMaxWidth().height(height)) {
-        val radius = CornerRadius(size.height / 2f)
-        if (parts.isEmpty()) {
-            drawRoundRect(trackColor, cornerRadius = radius)
-            return@Canvas
-        }
-
-        val totalSize = parts.sumOf { it.size }.toFloat().coerceAtLeast(1f)
-        val gap = if (parts.size > 48) 0f else 1.5.dp.toPx()
-        var x = 0f
-
-        parts.forEach { part ->
-            val segment = size.width * (part.size / totalSize)
-            val barWidth = (segment - gap).coerceAtLeast(0.5f)
-            drawRoundRect(
-                color = trackColor,
-                topLeft = Offset(x, 0f),
-                size = Size(barWidth, size.height),
-                cornerRadius = radius,
-            )
-
-            val fraction = if (part.size > 0) {
-                (part.downloaded.toFloat() / part.size).coerceIn(0f, 1f)
-            } else {
-                0f
-            }
-            if (fraction > 0f) {
-                drawRoundRect(
-                    color = if (part.done) doneColor else activeColor,
-                    topLeft = Offset(x, 0f),
-                    size = Size((barWidth * fraction).coerceAtLeast(0.5f), size.height),
-                    cornerRadius = radius,
-                )
-            }
-            x += segment
-        }
-    }
-}
-
-@Composable
 fun SpeedChart(points: List<Float>, modifier: Modifier = Modifier) {
     val color = MaterialTheme.colorScheme.primary
 

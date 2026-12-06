@@ -1,5 +1,6 @@
 package ir.rakhsh.dl.ui.downloads
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,12 +18,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -33,7 +36,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +44,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -51,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,11 +90,19 @@ fun DownloadsScreen(
     var sortOpen by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
+    val selection = remember { mutableStateListOf<Long>() }
+    var selectionMode by remember { mutableStateOf(false) }
     var pendingDeleteFile by remember { mutableStateOf<Long?>(null) }
 
     val snackbar = remember { SnackbarHostState() }
     val deletedMessage = stringResource(R.string.toast_deleted)
     val undoLabel = stringResource(R.string.toast_undo)
+
+    // Back leaves selection mode before it leaves the screen.
+    BackHandler(enabled = selectionMode) {
+        selectionMode = false
+        selection.clear()
+    }
 
     LaunchedEffect(undo) {
         if (undo == null) return@LaunchedEffect
@@ -109,7 +119,67 @@ fun DownloadsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            if (searchActive) {
+            if (selectionMode) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.selected_count, selection.size),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = {
+                            selectionMode = false
+                            selection.clear()
+                        }) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close))
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            enabled = selection.isNotEmpty(),
+                            onClick = {
+                                val ids = selection.toList()
+                                ids.forEach { viewModel.pause(it) }
+                                selectionMode = false
+                                selection.clear()
+                            },
+                        ) {
+                            Icon(Icons.Filled.Pause, contentDescription = stringResource(R.string.action_pause))
+                        }
+                        IconButton(
+                            enabled = selection.isNotEmpty(),
+                            onClick = {
+                                val ids = selection.toList()
+                                ids.forEach { viewModel.resume(it) }
+                                selectionMode = false
+                                selection.clear()
+                            },
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.action_resume))
+                        }
+                        IconButton(
+                            enabled = selection.isNotEmpty(),
+                            onClick = {
+                                val ids = selection.toList()
+                                ids.forEach { viewModel.delete(it) }
+                                selectionMode = false
+                                selection.clear()
+                            },
+                        ) {
+                            Icon(
+                                Icons.Filled.DeleteSweep,
+                                contentDescription = stringResource(R.string.action_delete),
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ),
+                )
+            } else if (searchActive) {
                 TopAppBar(
                     title = {
                         OutlinedTextField(
@@ -159,6 +229,25 @@ fun DownloadsScreen(
                         }
                     },
                     actions = {
+                        if (state.activeCount > 0) {
+                            IconButton(
+                                onClick = {
+                                    if (state.pausedAll) viewModel.resumeAll() else viewModel.pauseAll()
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = if (state.pausedAll) {
+                                        Icons.Filled.PlayArrow
+                                    } else {
+                                        Icons.Filled.Pause
+                                    },
+                                    contentDescription = stringResource(
+                                        if (state.pausedAll) R.string.action_resume_all
+                                        else R.string.action_pause_all,
+                                    ),
+                                )
+                            }
+                        }
                         IconButton(onClick = { searchActive = true }) {
                             Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
                         }
@@ -215,11 +304,13 @@ fun DownloadsScreen(
             }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onAddClick,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.action_add)) },
-            )
+            if (!selectionMode) {
+                ExtendedFloatingActionButton(
+                    onClick = onAddClick,
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.action_add)) },
+                )
+            }
         },
     ) { padding ->
         Column(
@@ -227,16 +318,6 @@ fun DownloadsScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            if (state.activeCount > 0) {
-                ActiveSummary(
-                    activeCount = state.activeCount,
-                    speed = state.totalSpeed,
-                    pausedAll = state.pausedAll,
-                    onToggle = { if (state.pausedAll) viewModel.resumeAll() else viewModel.pauseAll() },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-
             FilterRow(
                 selected = state.filter,
                 onSelect = viewModel::setFilter,
@@ -257,7 +338,19 @@ fun DownloadsScreen(
                 ) {
                     items(items = state.items, key = { it.id }) { item ->
                         DownloadRow(
+                            modifier = Modifier.animateItem(),
                             item = item,
+                            selected = selection.contains(item.id),
+                            selecting = selectionMode,
+                            onLongPress = {
+                                if (selectionMode) {
+                                    if (selection.contains(item.id)) selection.remove(item.id) else selection.add(item.id)
+                                    if (selection.isEmpty()) selectionMode = false
+                                } else {
+                                    selectionMode = true
+                                    selection.add(item.id)
+                                }
+                            },
                             onOpen = { onOpenDetail(item.id) },
                             onPause = { viewModel.pause(item.id) },
                             onResume = { viewModel.resume(item.id) },
@@ -344,52 +437,6 @@ private fun sortLabel(order: SortOrder): Int = when (order) {
     SortOrder.OLDEST -> R.string.sort_oldest
     SortOrder.NAME -> R.string.sort_name
     SortOrder.SIZE -> R.string.sort_size
-}
-
-@Composable
-private fun ActiveSummary(
-    activeCount: Int,
-    speed: Long,
-    pausedAll: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = if (pausedAll) stringResource(R.string.status_paused) else formatSpeed(speed),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                Text(
-                    text = stringResource(R.string.notif_summary_title, activeCount),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
-                )
-            }
-            FilledTonalButton(onClick = onToggle) {
-                Icon(
-                    imageVector = if (pausedAll) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    if (pausedAll) stringResource(R.string.action_resume_all)
-                    else stringResource(R.string.action_pause_all),
-                )
-            }
-        }
-    }
 }
 
 @Composable

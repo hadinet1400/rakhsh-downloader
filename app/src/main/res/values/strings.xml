@@ -190,4 +190,12 @@
     <string name="action_delete_all">Delete all</string>
     <string name="delete_all_title">Delete every download?</string>
     <string name="delete_all_body">This clears the whole list. Choose whether the downloaded files stay on the phone.</string>
+    <string name="selected_count">%1$d selected</string>
+    <string name="action_close">Close</string>
+    <string name="section_preset">Speed preset</string>
+    <string name="preset_battery">Battery</string>
+    <string name="preset_balanced">Balanced</string>
+    <string name="preset_turbo">Turbo</string>
+    <string name="pref_free_space">Free space</string>
+    <string name="unlimited">Unlimited</string>
 </resources>

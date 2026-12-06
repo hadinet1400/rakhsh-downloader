@@ -110,6 +110,12 @@ class StorageManager(private val context: Context) {
         }
     }
 
+    /** Free bytes on the volume that holds the downloads folder. */
+    fun freeSpaceBytes(): Long = runCatching {
+        val dir = context.getExternalFilesDir(null) ?: context.filesDir
+        dir.usableSpace.coerceAtLeast(0)
+    }.getOrDefault(0L)
+
     fun publicFolderLabel(): String =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             "${Environment.DIRECTORY_DOWNLOADS}/Rakhsh"

@@ -190,4 +190,12 @@
     <string name="action_delete_all">حذف همه</string>
     <string name="delete_all_title">همهٔ دانلودها حذف شوند؟</string>
     <string name="delete_all_body">کل فهرست پاک می‌شود. خودت انتخاب کن فایل‌های دانلودشده روی گوشی بمانند یا نه.</string>
+    <string name="selected_count">%1$d انتخاب‌شده</string>
+    <string name="action_close">بستن</string>
+    <string name="section_preset">حالت سرعت</string>
+    <string name="preset_battery">باتری</string>
+    <string name="preset_balanced">متعادل</string>
+    <string name="preset_turbo">توربو</string>
+    <string name="pref_free_space">فضای آزاد</string>
+    <string name="unlimited">بدون محدودیت</string>
 </resources>

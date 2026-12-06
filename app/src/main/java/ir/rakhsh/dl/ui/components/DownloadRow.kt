@@ -1,6 +1,8 @@
 package ir.rakhsh.dl.ui.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,10 +10,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -28,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,6 +50,7 @@ import ir.rakhsh.dl.util.formatBytes
 import ir.rakhsh.dl.util.formatEta
 import ir.rakhsh.dl.util.formatSpeed
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DownloadRow(
     item: DownloadItem,
@@ -51,25 +63,41 @@ fun DownloadRow(
     onDeleteWithFile: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    selected: Boolean = false,
+    selecting: Boolean = false,
+    onLongPress: () -> Unit = {},
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
     val vertical = if (compact) 8.dp else 12.dp
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(if (compact) 16.dp else 20.dp))
-            .clickable(onClick = onOpen),
-        color = scheme.surface,
-        tonalElevation = 1.dp,
+            .combinedClickable(
+                onClick = if (selecting) onLongPress else onOpen,
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongPress()
+                },
+            )
+            .animateContentSize(),
+        color = if (selected) scheme.primaryContainer else scheme.surface,
+        tonalElevation = if (selected) 0.dp else 1.dp,
     ) {
         Row(
             modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = vertical, bottom = vertical),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CategoryBadge(item.category, size = if (compact) 36.dp else 44.dp)
-            Spacer(Modifier.width(12.dp))
+            if (selecting) {
+                SelectionMark(selected)
+                Spacer(Modifier.width(10.dp))
+            } else {
+                CategoryBadge(item.category, size = if (compact) 36.dp else 44.dp)
+                Spacer(Modifier.width(12.dp))
+            }
 
             Column(Modifier.weight(1f)) {
                 Text(
@@ -82,7 +110,11 @@ fun DownloadRow(
                 Text(
                     text = statusLine(item),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (item.status == DownloadStatus.FAILED) scheme.error else scheme.onSurfaceVariant,
+                    color = when (item.status) {
+                        DownloadStatus.FAILED -> scheme.error
+                        DownloadStatus.COMPLETED -> scheme.secondary
+                        else -> scheme.onSurfaceVariant
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -108,69 +140,134 @@ fun DownloadRow(
                 }
             }
 
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(
-                        imageVector = Icons.Filled.MoreVert,
-                        contentDescription = stringResource(R.string.action_more),
-                        tint = scheme.onSurfaceVariant,
-                    )
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    when (item.status) {
-                        DownloadStatus.CONNECTING, DownloadStatus.DOWNLOADING -> {
-                            MenuItem(stringResource(R.string.action_pause)) {
-                                menuOpen = false
-                                onPause()
-                            }
-                            MenuItem(stringResource(R.string.action_cancel)) {
-                                menuOpen = false
-                                onCancel()
-                            }
-                        }
+            if (!selecting) {
+                // The one action people reach for most, without opening a menu first.
+                QuickAction(item, onPause, onResume, onRetry)
 
-                        DownloadStatus.QUEUED -> {
-                            MenuItem(stringResource(R.string.action_cancel)) {
-                                menuOpen = false
-                                onCancel()
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(
+                            imageVector = Icons.Filled.MoreVert,
+                            contentDescription = stringResource(R.string.action_more),
+                            tint = scheme.onSurfaceVariant,
+                        )
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        when (item.status) {
+                            DownloadStatus.CONNECTING, DownloadStatus.DOWNLOADING -> {
+                                MenuItem(stringResource(R.string.action_pause)) {
+                                    menuOpen = false
+                                    onPause()
+                                }
+                                MenuItem(stringResource(R.string.action_cancel)) {
+                                    menuOpen = false
+                                    onCancel()
+                                }
                             }
-                        }
 
-                        DownloadStatus.PAUSED -> {
-                            MenuItem(stringResource(R.string.action_resume)) {
-                                menuOpen = false
-                                onResume()
+                            DownloadStatus.QUEUED -> {
+                                MenuItem(stringResource(R.string.action_cancel)) {
+                                    menuOpen = false
+                                    onCancel()
+                                }
                             }
-                            MenuItem(stringResource(R.string.action_delete)) {
-                                menuOpen = false
-                                onDelete()
-                            }
-                        }
 
-                        DownloadStatus.FAILED, DownloadStatus.CANCELED -> {
-                            MenuItem(stringResource(R.string.action_retry)) {
-                                menuOpen = false
-                                onRetry()
+                            DownloadStatus.PAUSED -> {
+                                MenuItem(stringResource(R.string.action_resume)) {
+                                    menuOpen = false
+                                    onResume()
+                                }
+                                MenuItem(stringResource(R.string.action_delete)) {
+                                    menuOpen = false
+                                    onDelete()
+                                }
                             }
-                            MenuItem(stringResource(R.string.action_delete)) {
-                                menuOpen = false
-                                onDelete()
-                            }
-                        }
 
-                        DownloadStatus.COMPLETED -> {
-                            MenuItem(stringResource(R.string.action_delete)) {
-                                menuOpen = false
-                                onDelete()
+                            DownloadStatus.FAILED, DownloadStatus.CANCELED -> {
+                                MenuItem(stringResource(R.string.action_retry)) {
+                                    menuOpen = false
+                                    onRetry()
+                                }
+                                MenuItem(stringResource(R.string.action_delete)) {
+                                    menuOpen = false
+                                    onDelete()
+                                }
                             }
-                            MenuItem(stringResource(R.string.action_delete_file)) {
-                                menuOpen = false
-                                onDeleteWithFile()
+
+                            DownloadStatus.COMPLETED -> {
+                                MenuItem(stringResource(R.string.action_delete)) {
+                                    menuOpen = false
+                                    onDelete()
+                                }
+                                MenuItem(stringResource(R.string.action_delete_file)) {
+                                    menuOpen = false
+                                    onDeleteWithFile()
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/** Pause / resume / retry, chosen from the row's current state. */
+@Composable
+private fun QuickAction(
+    item: DownloadItem,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val (icon, label, action) = when (item.status) {
+        DownloadStatus.CONNECTING, DownloadStatus.DOWNLOADING ->
+            Triple(Icons.Filled.Pause, R.string.action_pause, onPause)
+
+        DownloadStatus.PAUSED ->
+            Triple(Icons.Filled.PlayArrow, R.string.action_resume, onResume)
+
+        DownloadStatus.FAILED, DownloadStatus.CANCELED ->
+            Triple(Icons.Filled.Refresh, R.string.action_retry, onRetry)
+
+        else -> return
+    }
+
+    IconButton(onClick = action) {
+        Icon(
+            imageVector = icon,
+            contentDescription = stringResource(label),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun SelectionMark(selected: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(26.dp)
+            .clip(CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Surface(shape = CircleShape, color = scheme.primary, modifier = Modifier.size(26.dp)) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = scheme.onPrimary,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(4.dp),
+                )
+            }
+        } else {
+            Surface(
+                shape = CircleShape,
+                color = scheme.surfaceVariant,
+                modifier = Modifier.size(26.dp),
+            ) {}
         }
     }
 }

@@ -18,6 +18,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -55,8 +58,10 @@ import ir.rakhsh.dl.AppContainer
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.prefs.AccentColor
 import ir.rakhsh.dl.data.prefs.SortOrder
+import ir.rakhsh.dl.data.prefs.SpeedPreset
 import ir.rakhsh.dl.data.prefs.ThemeMode
 import ir.rakhsh.dl.data.prefs.UserAgentMode
+import ir.rakhsh.dl.util.formatBytes
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,6 +95,13 @@ fun SettingsScreen(container: AppContainer) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item {
+                PresetCard(
+                    settings = settings,
+                    onPick = { viewModel.applyPreset(it) },
+                )
+            }
+
             item {
                 SettingsCard(title = stringResource(R.string.section_download)) {
                     SliderRow(
@@ -139,7 +151,7 @@ fun SettingsScreen(container: AppContainer) {
                         range = 0f..20f,
                         steps = 19,
                         valueLabel = if (settings.speedLimitKbps == 0) {
-                            "∞"
+                            stringResource(R.string.unlimited)
                         } else {
                             "${settings.speedLimitKbps / 1024} MB/s"
                         },
@@ -290,6 +302,11 @@ fun SettingsScreen(container: AppContainer) {
                         label = stringResource(R.string.pref_storage),
                         value = viewModel.storageLabel,
                     )
+                    HorizontalDivider()
+                    InfoRow(
+                        label = stringResource(R.string.pref_free_space),
+                        value = formatBytes(viewModel.freeSpaceBytes),
+                    )
                 }
             }
 
@@ -318,6 +335,79 @@ fun SettingsScreen(container: AppContainer) {
                 uaDialog = false
             },
         )
+    }
+}
+
+@Composable
+private fun PresetCard(
+    settings: ir.rakhsh.dl.data.prefs.AppSettings,
+    onPick: (SpeedPreset) -> Unit,
+) {
+    val options = listOf(
+        Triple(SpeedPreset.BATTERY, R.string.preset_battery, Icons.Filled.BatteryFull),
+        Triple(SpeedPreset.BALANCED, R.string.preset_balanced, Icons.Filled.Tune),
+        Triple(SpeedPreset.TURBO, R.string.preset_turbo, Icons.Filled.Speed),
+    )
+
+    Column {
+        Text(
+            text = stringResource(R.string.section_preset),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
+        )
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                options.forEach { (preset, label, icon) ->
+                    val active = preset.matches(settings)
+                    Surface(
+                        onClick = { onPick(preset) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (active) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (active) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(label),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (active) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

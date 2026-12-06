@@ -6,6 +6,7 @@ import ir.rakhsh.dl.AppContainer
 import ir.rakhsh.dl.data.prefs.AccentColor
 import ir.rakhsh.dl.data.prefs.AppSettings
 import ir.rakhsh.dl.data.prefs.SortOrder
+import ir.rakhsh.dl.data.prefs.SpeedPreset
 import ir.rakhsh.dl.data.prefs.ThemeMode
 import ir.rakhsh.dl.data.prefs.UserAgentMode
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,6 +20,14 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
 
     val storageLabel: String = container.storage.publicFolderLabel()
+
+    val freeSpaceBytes: Long = container.storage.freeSpaceBytes()
+
+    fun applyPreset(preset: SpeedPreset) = viewModelScope.launch {
+        container.settings.setMaxConcurrent(preset.concurrent)
+        container.settings.setConnections(preset.connections)
+        container.settings.setBufferSizeKb(preset.bufferKb)
+    }
 
     fun setMaxConcurrent(value: Int) = viewModelScope.launch {
         container.settings.setMaxConcurrent(value)

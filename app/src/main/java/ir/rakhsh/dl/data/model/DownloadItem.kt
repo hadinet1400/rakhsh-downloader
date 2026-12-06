@@ -38,9 +38,6 @@ data class DownloadItem(
     val progress: Float
         get() = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
 
-    val isIndeterminate: Boolean
-        get() = total <= 0 && status.isActive
-
     companion object {
         fun from(
             entity: DownloadEntity,

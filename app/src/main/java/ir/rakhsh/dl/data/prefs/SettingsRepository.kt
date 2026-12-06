@@ -21,6 +21,22 @@ enum class SortOrder { NEWEST, OLDEST, NAME, SIZE }
 
 enum class UserAgentMode { DEFAULT, DESKTOP, CUSTOM }
 
+/**
+ * Ready-made tuning shown at the top of settings. Each one only touches the knobs that
+ * decide how much of the phone a download may use.
+ */
+enum class SpeedPreset(val concurrent: Int, val connections: Int, val bufferKb: Int) {
+    BATTERY(1, 4, 32),
+    BALANCED(2, 8, 64),
+    TURBO(3, 16, 128),
+    ;
+
+    fun matches(settings: AppSettings): Boolean =
+        settings.maxConcurrent == concurrent &&
+            settings.connectionsPerDownload == connections &&
+            settings.bufferSizeKb == bufferKb
+}
+
 data class AppSettings(
     val maxConcurrent: Int = 2,
     val connectionsPerDownload: Int = 8,

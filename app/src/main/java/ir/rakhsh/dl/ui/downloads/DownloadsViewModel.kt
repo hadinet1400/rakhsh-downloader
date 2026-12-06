@@ -41,7 +41,7 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
 
     private val rowsAndParts = combine(
         container.dao.observeAll(),
-        container.dao.observeAllParts(),
+        container.dao.observeActiveParts(),
     ) { rows, parts -> rows to parts.groupBy { it.downloadId } }
 
     val state: StateFlow<DownloadsUiState> = combine(

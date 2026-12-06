@@ -3,7 +3,9 @@ package ir.rakhsh.dl.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -11,6 +13,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import ir.rakhsh.dl.data.prefs.AccentColor
 
 private val LightScheme = lightColorScheme(
@@ -128,6 +131,15 @@ private fun ColorScheme.withAccent(accent: Accent, dark: Boolean): ColorScheme =
     )
 }
 
+/** One radius scale for the whole app, so cards, chips and sheets feel like one product. */
+private val RakhshShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
 @Composable
 fun RakhshTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -151,6 +163,7 @@ fun RakhshTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = RakhshTypography,
+        shapes = RakhshShapes,
         content = content,
     )
 }

@@ -97,8 +97,15 @@ interface DownloadDao {
     @Query("SELECT * FROM download_parts WHERE downloadId = :id ORDER BY idx ASC")
     fun observeParts(id: Long): Flow<List<DownloadPartEntity>>
 
-    @Query("SELECT * FROM download_parts ORDER BY downloadId, idx")
-    fun observeAllParts(): Flow<List<DownloadPartEntity>>
+    /**
+     * Parts only matter for downloads that can still move. Completed rows would otherwise add
+     * thousands of rows to every list emission.
+     */
+    @Query(
+        "SELECT p.* FROM download_parts p INNER JOIN downloads d ON p.downloadId = d.id " +
+            "WHERE d.status != 'COMPLETED' ORDER BY p.downloadId, p.idx",
+    )
+    fun observeActiveParts(): Flow<List<DownloadPartEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertParts(parts: List<DownloadPartEntity>)
