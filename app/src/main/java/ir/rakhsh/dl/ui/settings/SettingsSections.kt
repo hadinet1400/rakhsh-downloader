@@ -508,6 +508,7 @@ private fun FolderNameRow(value: String, onChange: (String) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackupSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     val context = LocalContext.current
