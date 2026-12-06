@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import java.io.File
@@ -183,14 +184,30 @@ class StorageManager(
         )
     }.getOrNull()
 
-    /** SAF happily overwrites random names, so ask for a fresh one when it already exists. */
+    /**
+     * SAF happily overwrites a name it already has, so ask for a fresh one.
+     * Uses a plain document query, which works on every supported API level.
+     */
     private fun uniqueNameInTree(treeUri: Uri, parent: Uri, fileName: String): String {
-        val existing = runCatching {
-            android.provider.DocumentsContract.listDocuments(context.contentResolver, parent)
-        }.getOrNull()
-        val names = existing?.values?.flatMap { it }?.mapNotNull { doc ->
-            doc.get(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-        }.orEmpty()
+        val names = runCatching {
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri,
+                DocumentsContract.getDocumentId(parent),
+            )
+            context.contentResolver.query(
+                children,
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                buildSet {
+                    while (cursor.moveToNext()) {
+                        cursor.getString(0)?.let(::add)
+                    }
+                }
+            }.orEmpty()
+        }.getOrDefault(emptySet())
 
         if (fileName !in names) return fileName
 
