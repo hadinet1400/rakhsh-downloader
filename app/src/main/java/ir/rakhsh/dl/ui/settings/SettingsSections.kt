@@ -3,15 +3,15 @@ package ir.rakhsh.dl.ui.settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,34 +21,26 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BatteryFull
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,7 +52,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -70,99 +61,34 @@ import ir.rakhsh.dl.AppContainer
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.prefs.AccentColor
 import ir.rakhsh.dl.data.prefs.SortOrder
-import ir.rakhsh.dl.data.prefs.SpeedPreset
 import ir.rakhsh.dl.data.prefs.ThemeMode
 import ir.rakhsh.dl.data.prefs.UserAgentMode
 import ir.rakhsh.dl.util.formatBytes
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val pagePadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp)
+private val pageSpacing = Arrangement.spacedBy(12.dp)
+
 @Composable
-fun SettingsScreen(container: AppContainer) {
-    val viewModel: SettingsViewModel = viewModel(
-        factory = viewModelFactory { initializer { SettingsViewModel(container) } },
-    )
+private fun rememberSettingsViewModel(container: AppContainer): SettingsViewModel =
+    viewModel(factory = viewModelFactory { initializer { SettingsViewModel(container) } })
+
+@Composable
+fun DownloadSettingsScreen(container: AppContainer, onBack: () -> Unit) {
+    val viewModel = rememberSettingsViewModel(container)
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    var uaDialog by remember { mutableStateOf(false) }
-    var showReset by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            busy = true
-            val message = runCatching { container.backup.exportTo(uri) }
-                .fold(
-                    onSuccess = { count ->
-                        context.getString(R.string.backup_export_done, count)
-                    },
-                    onFailure = { context.getString(R.string.backup_failed) },
-                )
-            busy = false
-            snackbar.showSnackbar(message)
-        }
-    }
-
-    val importLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            busy = true
-            val message = runCatching { container.backup.importFrom(uri) }
-                .fold(
-                    onSuccess = { summary ->
-                        context.getString(
-                            R.string.backup_import_done,
-                            summary.queued,
-                            summary.skipped,
-                        )
-                    },
-                    onFailure = { context.getString(R.string.backup_failed) },
-                )
-            busy = false
-            snackbar.showSnackbar(message)
-        }
-    }
-
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.tab_settings),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
-        },
-    ) { padding ->
+    SettingsScaffold(title = stringResource(R.string.section_download), onBack = onBack) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = pagePadding,
+            verticalArrangement = pageSpacing,
         ) {
-            item {
-                PresetCard(
-                    settings = settings,
-                    onPick = { viewModel.applyPreset(it) },
-                )
-            }
+            item { PresetCard(settings = settings, onPick = viewModel::applyPreset) }
 
             item {
-                SettingsCard(title = stringResource(R.string.section_download)) {
+                SettingsCard(title = null) {
                     SliderRow(
                         title = stringResource(R.string.pref_max_concurrent),
                         description = stringResource(R.string.pref_max_concurrent_desc),
@@ -216,14 +142,11 @@ fun SettingsScreen(container: AppContainer) {
                         },
                         onChange = { viewModel.setSpeedLimit((it * 1024).roundToInt()) },
                     )
-                    HorizontalDivider()
-                    SwitchRow(
-                        title = stringResource(R.string.pref_wifi_only),
-                        description = stringResource(R.string.pref_wifi_only_desc),
-                        checked = settings.wifiOnly,
-                        onChange = { viewModel.setWifiOnly(it) },
-                    )
-                    HorizontalDivider()
+                }
+            }
+
+            item {
+                SettingsCard(title = stringResource(R.string.section_behaviour)) {
                     SwitchRow(
                         title = stringResource(R.string.pref_smart_split),
                         description = stringResource(R.string.pref_smart_split_desc),
@@ -236,6 +159,13 @@ fun SettingsScreen(container: AppContainer) {
                         description = stringResource(R.string.pref_auto_resume_desc),
                         checked = settings.autoResume,
                         onChange = { viewModel.setAutoResume(it) },
+                    )
+                    HorizontalDivider()
+                    SwitchRow(
+                        title = stringResource(R.string.pref_wifi_only),
+                        description = stringResource(R.string.pref_wifi_only_desc),
+                        checked = settings.wifiOnly,
+                        onChange = { viewModel.setWifiOnly(it) },
                     )
                 }
             }
@@ -264,9 +194,23 @@ fun SettingsScreen(container: AppContainer) {
                     )
                 }
             }
+        }
+    }
+}
 
+@Composable
+fun AppearanceSettingsScreen(container: AppContainer, onBack: () -> Unit) {
+    val viewModel = rememberSettingsViewModel(container)
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+
+    SettingsScaffold(title = stringResource(R.string.section_appearance), onBack = onBack) { padding ->
+        LazyColumn(
+            modifier = Modifier.padding(padding),
+            contentPadding = pagePadding,
+            verticalArrangement = pageSpacing,
+        ) {
             item {
-                SettingsCard(title = stringResource(R.string.section_appearance)) {
+                SettingsCard(title = null) {
                     ChoiceRow(
                         title = stringResource(R.string.pref_theme),
                         options = listOf(
@@ -299,12 +243,29 @@ fun SettingsScreen(container: AppContainer) {
                     )
                 }
             }
+        }
+    }
+}
 
+@Composable
+fun NotificationsSettingsScreen(container: AppContainer, onBack: () -> Unit) {
+    val viewModel = rememberSettingsViewModel(container)
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+
+    SettingsScaffold(
+        title = stringResource(R.string.section_notifications),
+        onBack = onBack,
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.padding(padding),
+            contentPadding = pagePadding,
+            verticalArrangement = pageSpacing,
+        ) {
             item {
-                SettingsCard(title = stringResource(R.string.section_notifications)) {
+                SettingsCard(title = null) {
                     SwitchRow(
                         title = stringResource(R.string.pref_notify),
-                        description = null,
+                        description = stringResource(R.string.pref_notify_desc),
                         checked = settings.notifyProgress,
                         onChange = { viewModel.setNotify(it) },
                     )
@@ -324,13 +285,6 @@ fun SettingsScreen(container: AppContainer) {
                     )
                     HorizontalDivider()
                     SwitchRow(
-                        title = stringResource(R.string.pref_clipboard),
-                        description = stringResource(R.string.pref_clipboard_desc),
-                        checked = settings.clipboardPrompt,
-                        onChange = { viewModel.setClipboard(it) },
-                    )
-                    HorizontalDivider()
-                    SwitchRow(
                         title = stringResource(R.string.pref_open_after),
                         description = stringResource(R.string.pref_open_after_desc),
                         checked = settings.openAfterComplete,
@@ -340,7 +294,32 @@ fun SettingsScreen(container: AppContainer) {
             }
 
             item {
-                SettingsCard(title = stringResource(R.string.section_schedule)) {
+                SettingsCard(title = stringResource(R.string.section_clipboard)) {
+                    SwitchRow(
+                        title = stringResource(R.string.pref_clipboard),
+                        description = stringResource(R.string.pref_clipboard_desc),
+                        checked = settings.clipboardPrompt,
+                        onChange = { viewModel.setClipboard(it) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ScheduleSettingsScreen(container: AppContainer, onBack: () -> Unit) {
+    val viewModel = rememberSettingsViewModel(container)
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+
+    SettingsScaffold(title = stringResource(R.string.section_schedule), onBack = onBack) { padding ->
+        LazyColumn(
+            modifier = Modifier.padding(padding),
+            contentPadding = pagePadding,
+            verticalArrangement = pageSpacing,
+        ) {
+            item {
+                SettingsCard(title = null) {
                     SwitchRow(
                         title = stringResource(R.string.pref_schedule),
                         description = stringResource(R.string.pref_schedule_desc),
@@ -372,7 +351,31 @@ fun SettingsScreen(container: AppContainer) {
             }
 
             item {
-                SettingsCard(title = stringResource(R.string.section_network)) {
+                Text(
+                    text = stringResource(R.string.schedule_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun NetworkSettingsScreen(container: AppContainer, onBack: () -> Unit) {
+    val viewModel = rememberSettingsViewModel(container)
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    var uaDialog by remember { mutableStateOf(false) }
+
+    SettingsScaffold(title = stringResource(R.string.section_network), onBack = onBack) { padding ->
+        LazyColumn(
+            modifier = Modifier.padding(padding),
+            contentPadding = pagePadding,
+            verticalArrangement = pageSpacing,
+        ) {
+            item {
+                SettingsCard(title = null) {
                     ChoiceRow(
                         title = stringResource(R.string.pref_user_agent),
                         options = listOf(
@@ -388,7 +391,9 @@ fun SettingsScreen(container: AppContainer) {
                     )
                     if (settings.userAgentMode == UserAgentMode.CUSTOM) {
                         Text(
-                            text = settings.customUserAgent.ifBlank { stringResource(R.string.ua_not_set) },
+                            text = settings.customUserAgent.ifBlank {
+                                stringResource(R.string.ua_not_set)
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
@@ -396,6 +401,43 @@ fun SettingsScreen(container: AppContainer) {
                         )
                     }
                     HorizontalDivider()
+                    Text(
+                        text = stringResource(R.string.ua_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    if (uaDialog) {
+        UserAgentDialog(
+            initial = settings.customUserAgent,
+            onDismiss = { uaDialog = false },
+            onSave = {
+                viewModel.setCustomUserAgent(it)
+                viewModel.setUserAgentMode(UserAgentMode.CUSTOM)
+                uaDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+fun StorageSettingsScreen(container: AppContainer, onBack: () -> Unit) {
+    val viewModel = rememberSettingsViewModel(container)
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+
+    SettingsScaffold(title = stringResource(R.string.section_storage), onBack = onBack) { padding ->
+        LazyColumn(
+            modifier = Modifier.padding(padding),
+            contentPadding = pagePadding,
+            verticalArrangement = pageSpacing,
+        ) {
+            item {
+                SettingsCard(title = null) {
                     InfoRow(
                         label = stringResource(R.string.pref_storage),
                         value = viewModel.storageLabel,
@@ -409,49 +451,212 @@ fun SettingsScreen(container: AppContainer) {
             }
 
             item {
-                SettingsCard(title = stringResource(R.string.section_backup)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                exportLauncher.launch("rakhsh-backup.json")
-                            },
-                            enabled = !busy,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.backup_export))
-                        }
-                        OutlinedButton(
-                            onClick = { importLauncher.launch(arrayOf("application/json")) },
-                            enabled = !busy,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.backup_import))
-                        }
-                    }
+                SettingsCard(title = stringResource(R.string.section_folder)) {
                     Text(
-                        text = stringResource(R.string.backup_hint),
+                        text = stringResource(R.string.folder_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                    FolderNameRow(
+                        value = settings.downloadFolder,
+                        onChange = viewModel::setDownloadFolder,
                     )
                 }
             }
 
-            item { PlusCard() }
             item {
-                Column {
-                    Text(
-                        text = stringResource(R.string.section_about),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
+                SettingsCard(title = stringResource(R.string.section_category_folders)) {
+                    SwitchRow(
+                        title = stringResource(R.string.pref_category_folders),
+                        description = stringResource(R.string.pref_category_folders_desc),
+                        checked = settings.categoryFolders,
+                        onChange = viewModel::setCategoryFolders,
                     )
-                    AboutCard(onReset = { showReset = true })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderNameRow(value: String, onChange: (String) -> Unit) {
+    var draft by remember(value) { mutableStateOf(value) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { input ->
+                draft = input.filter { ch -> ch.isLetterOrDigit() || ch == '-' || ch == '_' }.take(40)
+            },
+            singleLine = true,
+            label = { Text(stringResource(R.string.folder_name)) },
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(
+            onClick = { onChange(draft.ifBlank { "Rakhsh" }) },
+            enabled = draft != value,
+        ) {
+            Text(stringResource(R.string.action_save))
+        }
+    }
+}
+
+@Composable
+fun BackupSettingsScreen(container: AppContainer, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var busy by remember { mutableStateOf(false) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            busy = true
+            val message = runCatching { container.backup.exportTo(uri) }.fold(
+                onSuccess = { count -> context.getString(R.string.backup_export_done, count) },
+                onFailure = { context.getString(R.string.backup_failed) },
+            )
+            busy = false
+            snackbar.showSnackbar(message)
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            busy = true
+            val message = runCatching { container.backup.importFrom(uri) }.fold(
+                onSuccess = { summary ->
+                    context.getString(R.string.backup_import_done, summary.queued, summary.skipped)
+                },
+                onFailure = { context.getString(R.string.backup_failed) },
+            )
+            busy = false
+            snackbar.showSnackbar(message)
+        }
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.section_backup), fontWeight = FontWeight.SemiBold) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+    ) { inner ->
+        Column(
+            modifier = Modifier
+                .padding(inner)
+                .padding(16.dp),
+        ) {
+            SettingsCard(title = null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { exportLauncher.launch("rakhsh-backup.json") },
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f),
+                    ) { Text(stringResource(R.string.backup_export)) }
+
+                    OutlinedButton(
+                        onClick = { importLauncher.launch(arrayOf("application/json")) },
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f),
+                    ) { Text(stringResource(R.string.backup_import)) }
+                }
+                Text(
+                    text = stringResource(R.string.backup_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun AboutSettingsScreen(container: AppContainer, onBack: () -> Unit) {
+    val viewModel = rememberSettingsViewModel(container)
+    val context = LocalContext.current
+    var showReset by remember { mutableStateOf(false) }
+
+    SettingsScaffold(title = stringResource(R.string.section_about), onBack = onBack) { padding ->
+        Column(
+            Modifier
+                .padding(padding)
+                .padding(16.dp),
+        ) {
+            SettingsCard(title = null) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.app_tagline),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.about_version,
+                            runCatching {
+                                context.packageManager
+                                    .getPackageInfo(context.packageName, 0).versionName
+                            }.getOrNull().orEmpty(),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(R.string.about_license),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(R.string.about_made_with),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            SettingsCard(title = stringResource(R.string.section_danger)) {
+                TextButton(onClick = { showReset = true }) {
+                    Text(
+                        text = stringResource(R.string.reset_settings),
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
         }
@@ -475,249 +680,6 @@ fun SettingsScreen(container: AppContainer) {
             },
         )
     }
-
-    if (uaDialog) {
-        UserAgentDialog(
-            initial = settings.customUserAgent,
-            onDismiss = { uaDialog = false },
-            onSave = {
-                viewModel.setCustomUserAgent(it)
-                viewModel.setUserAgentMode(UserAgentMode.CUSTOM)
-                uaDialog = false
-            },
-        )
-    }
-}
-
-@Composable
-private fun PresetCard(
-    settings: ir.rakhsh.dl.data.prefs.AppSettings,
-    onPick: (SpeedPreset) -> Unit,
-) {
-    val options = listOf(
-        Triple(SpeedPreset.BATTERY, R.string.preset_battery, Icons.Filled.BatteryFull),
-        Triple(SpeedPreset.BALANCED, R.string.preset_balanced, Icons.Filled.Tune),
-        Triple(SpeedPreset.TURBO, R.string.preset_turbo, Icons.Filled.Speed),
-    )
-
-    Column {
-        Text(
-            text = stringResource(R.string.section_preset),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
-        )
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier.padding(10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                options.forEach { (preset, label, icon) ->
-                    val active = preset.matches(settings)
-                    Surface(
-                        onClick = { onPick(preset) },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (active) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = if (active) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = stringResource(label),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (active) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsCard(title: String, content: @Composable () -> Unit) {
-    Column {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
-        )
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(content = { content() })
-        }
-    }
-}
-
-@Composable
-private fun SwitchRow(
-    title: String,
-    description: String?,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (description != null) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
-}
-
-/** A 24-hour picker that reads naturally right-to-left, with quick jumps by the hour. */
-@Composable
-private fun HourRow(title: String, hour: Int, onChange: (Int) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = { onChange((hour + 23) % 24) }) {
-            Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.hour_less))
-        }
-        Text(
-            text = formatHour(hour),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.width(64.dp),
-            textAlign = TextAlign.Center,
-        )
-        IconButton(onClick = { onChange((hour + 1) % 24) }) {
-            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.hour_more))
-        }
-    }
-}
-
-private fun formatHour(hour: Int): String {
-    val safe = hour.coerceIn(0, 23)
-    return "%02d:00".format(safe)
-}
-
-@Composable
-private fun SliderRow(
-    title: String,
-    description: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    steps: Int,
-    valueLabel: String,
-    onChange: (Float) -> Unit,
-) {
-    var local by remember(value) { mutableFloatStateOf(value) }
-
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = valueLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Slider(
-            value = local,
-            onValueChange = { local = it },
-            onValueChangeFinished = { onChange(local) },
-            valueRange = range,
-            steps = steps,
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun <T> ChoiceRow(
-    title: String,
-    options: List<Pair<T, Int>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.height(8.dp))
-        // Wrapping instead of squeezing: long Persian labels used to collapse into a column.
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            options.forEach { (value, label) ->
-                FilterChip(
-                    selected = selected == value,
-                    onClick = { onSelect(value) },
-                    label = {
-                        Text(
-                            text = stringResource(label),
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    },
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -736,7 +698,8 @@ private fun AccentRow(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(color.copy(alpha = if (enabled) 1f else 0.35f)),
+                        .background(color.copy(alpha = if (enabled) 1f else 0.35f))
+                        .clickable(enabled = enabled) { onSelect(accent) },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (selected == accent) {
@@ -766,34 +729,6 @@ private fun accentPreview(accent: AccentColor): Color = when (accent) {
     AccentColor.OCEAN -> Color(0xFF0E7490)
     AccentColor.AMBER -> Color(0xFFB45309)
     AccentColor.FOREST -> Color(0xFF15803D)
-}
-
-private fun sortLabel(order: SortOrder): Int = when (order) {
-    SortOrder.NEWEST -> R.string.sort_newest
-    SortOrder.OLDEST -> R.string.sort_oldest
-    SortOrder.NAME -> R.string.sort_name
-    SortOrder.SIZE -> R.string.sort_size
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 @Composable
@@ -835,7 +770,7 @@ private fun UserAgentDialog(
 }
 
 @Composable
-private fun PlusCard() {
+internal fun PlusCard() {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -876,61 +811,6 @@ private fun PlusCard() {
                     text = stringResource(R.string.special_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AboutCard(onReset: () -> Unit) {
-    val context = LocalContext.current
-    val version = remember {
-        runCatching {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull() ?: "0.1.0"
-    }
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(R.string.app_tagline),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.about_version, version),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(R.string.about_license),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(R.string.about_made_with),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(10.dp))
-            HorizontalDivider()
-            TextButton(onClick = onReset) {
-                Text(
-                    text = stringResource(R.string.reset_settings),
-                    color = MaterialTheme.colorScheme.error,
                 )
             }
         }

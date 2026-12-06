@@ -244,4 +244,27 @@
     <string name="backup_export_done">%1$d لینک ذخیره شد</string>
     <string name="backup_import_done">%1$d لینک اضافه شد، %2$d رد شد</string>
     <string name="backup_failed">پشتیبان‌گیری ناموفق بود</string>
+    <string name="section_behaviour">رفتار</string>
+    <string name="section_clipboard">کلیپ‌بورد</string>
+    <string name="section_folder">پوشه</string>
+    <string name="section_category_folders">پوشه‌بندی دسته‌ها</string>
+    <string name="section_danger">ناحیهٔ حساس</string>
+    <string name="menu_download_summary">%1$d هم‌زمان · %2$d اتصال</string>
+    <string name="menu_schedule_on">%2$s تا %1$s</string>
+    <string name="menu_schedule_off">خاموش</string>
+    <string name="menu_appearance_summary">تم، رنگ و سیاه مطلق</string>
+    <string name="menu_notifications_summary">پیشرفت، صدا و پایان دانلود</string>
+    <string name="menu_network_summary">هویت مرورگر و محدودیت‌ها</string>
+    <string name="menu_backup_summary">خروجی یا بازیابی تنظیمات</string>
+    <string name="pref_notify_desc">نمایش پیشرفت در پنل اعلان‌ها.</string>
+    <string name="schedule_hint">بازه‌ای که از نیمه‌شب می‌گذرد، مثل ۲۲:۰۰ تا ۰۶:۰۰، درست کار می‌کند.</string>
+    <string name="ua_hint">بعضی سرورها کلاینت ناشناس را رد می‌کنند. کروم دسکتاپ معمولاً جواب می‌دهد.</string>
+    <string name="folder_hint">فایل‌ها داخل این پوشه در Downloads ذخیره می‌شوند. فقط حرف، رقم، خط تیره و زیرخط.</string>
+    <string name="folder_name">نام پوشه</string>
+    <string name="pref_category_folders">برای هر دسته یک پوشه</string>
+    <string name="pref_category_folders_desc">فیلم، آهنگ، تصویر و بقیه هر کدام زیرپوشهٔ خودشان را بگیرند.</string>
+
+    <string name="widget_idle">دانلود فعالی نیست</string>
+    <string name="widget_active">%1$d در حال دانلود · %2$s</string>
+    <string name="section_storage">ذخیره‌سازی</string>
 </resources>

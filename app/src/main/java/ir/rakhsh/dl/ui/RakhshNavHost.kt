@@ -45,7 +45,16 @@ import ir.rakhsh.dl.ui.add.AddDownloadSheet
 import ir.rakhsh.dl.ui.browser.BrowserScreen
 import ir.rakhsh.dl.ui.detail.DetailScreen
 import ir.rakhsh.dl.ui.downloads.DownloadsScreen
-import ir.rakhsh.dl.ui.settings.SettingsScreen
+import ir.rakhsh.dl.ui.settings.AboutSettingsScreen
+import ir.rakhsh.dl.ui.settings.AppearanceSettingsScreen
+import ir.rakhsh.dl.ui.settings.BackupSettingsScreen
+import ir.rakhsh.dl.ui.settings.DownloadSettingsScreen
+import ir.rakhsh.dl.ui.settings.NetworkSettingsScreen
+import ir.rakhsh.dl.ui.settings.NotificationsSettingsScreen
+import ir.rakhsh.dl.ui.settings.ScheduleSettingsScreen
+import ir.rakhsh.dl.ui.settings.SettingsHomeScreen
+import ir.rakhsh.dl.ui.settings.SettingsRoutes
+import ir.rakhsh.dl.ui.settings.StorageSettingsScreen
 import kotlinx.coroutines.launch
 
 private object Routes {
@@ -180,7 +189,42 @@ fun RakhshNavHost(container: AppContainer) {
             }
 
             composable(Routes.SETTINGS) {
-                SettingsScreen(container = container)
+                SettingsHomeScreen(
+                    container = container,
+                    onOpen = { route -> navController.navigate(route) },
+                )
+            }
+
+            composable(SettingsRoutes.DOWNLOAD) {
+                DownloadSettingsScreen(container, onBack = { navController.popBackStack() })
+            }
+
+            composable(SettingsRoutes.APPEARANCE) {
+                AppearanceSettingsScreen(container, onBack = { navController.popBackStack() })
+            }
+
+            composable(SettingsRoutes.NOTIFICATIONS) {
+                NotificationsSettingsScreen(container, onBack = { navController.popBackStack() })
+            }
+
+            composable(SettingsRoutes.SCHEDULE) {
+                ScheduleSettingsScreen(container, onBack = { navController.popBackStack() })
+            }
+
+            composable(SettingsRoutes.NETWORK) {
+                NetworkSettingsScreen(container, onBack = { navController.popBackStack() })
+            }
+
+            composable(SettingsRoutes.STORAGE) {
+                StorageSettingsScreen(container, onBack = { navController.popBackStack() })
+            }
+
+            composable(SettingsRoutes.BACKUP) {
+                BackupSettingsScreen(container, onBack = { navController.popBackStack() })
+            }
+
+            composable(SettingsRoutes.ABOUT) {
+                AboutSettingsScreen(container, onBack = { navController.popBackStack() })
             }
 
             composable(

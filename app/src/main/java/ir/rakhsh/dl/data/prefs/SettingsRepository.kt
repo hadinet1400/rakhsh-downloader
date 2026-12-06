@@ -65,6 +65,10 @@ data class AppSettings(
     val scheduleStartHour: Int = 1,
     val scheduleEndHour: Int = 7,
     val chargeOnly: Boolean = false,
+    /** Sub-folder under Downloads; restricted to letters, digits, dash and underscore. */
+    val downloadFolder: String = "Rakhsh",
+    /** Put each category in its own sub-folder of [downloadFolder]. */
+    val categoryFolders: Boolean = false,
 ) {
     /** The User-Agent sent to servers; some hosts reject unknown clients outright. */
     val userAgent: String?
@@ -109,6 +113,8 @@ class SettingsRepository(private val context: Context) {
         val SCHEDULE_START = intPreferencesKey("schedule_start_hour")
         val SCHEDULE_END = intPreferencesKey("schedule_end_hour")
         val CHARGE_ONLY = booleanPreferencesKey("charge_only")
+        val FOLDER = stringPreferencesKey("download_folder")
+        val CATEGORY_FOLDERS = booleanPreferencesKey("category_folders")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data
@@ -142,6 +148,8 @@ class SettingsRepository(private val context: Context) {
                 scheduleStartHour = p[Keys.SCHEDULE_START] ?: 1,
                 scheduleEndHour = p[Keys.SCHEDULE_END] ?: 7,
                 chargeOnly = p[Keys.CHARGE_ONLY] ?: false,
+                downloadFolder = p[Keys.FOLDER]?.takeIf { it.isNotBlank() } ?: "Rakhsh",
+                categoryFolders = p[Keys.CATEGORY_FOLDERS] ?: false,
             )
         }
 
@@ -202,6 +210,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setChargeOnly(value: Boolean) = edit { it[Keys.CHARGE_ONLY] = value }
 
+    suspend fun setDownloadFolder(value: String) = edit {
+        it[Keys.FOLDER] = value.filter { ch -> ch.isLetterOrDigit() || ch == '-' || ch == '_' }
+            .take(40)
+            .ifBlank { "Rakhsh" }
+    }
+
+    suspend fun setCategoryFolders(value: Boolean) = edit { it[Keys.CATEGORY_FOLDERS] = value }
+
     /** Puts every preference back to its default, keeping the user's downloads untouched. */
     suspend fun resetToDefaults() = edit { it.clear() }
 
@@ -234,6 +250,8 @@ class SettingsRepository(private val context: Context) {
         p[Keys.SCHEDULE_START] = value.scheduleStartHour
         p[Keys.SCHEDULE_END] = value.scheduleEndHour
         p[Keys.CHARGE_ONLY] = value.chargeOnly
+        p[Keys.FOLDER] = value.downloadFolder
+        p[Keys.CATEGORY_FOLDERS] = value.categoryFolders
     }
 
     private suspend fun edit(block: (MutablePreferences) -> Unit) {

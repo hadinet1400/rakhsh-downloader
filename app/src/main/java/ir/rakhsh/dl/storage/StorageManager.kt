@@ -10,6 +10,7 @@ import androidx.annotation.RequiresApi
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import ir.rakhsh.dl.data.model.Category
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -47,7 +48,18 @@ class TargetHandle(
     val isPublic: Boolean,
 )
 
-class StorageManager(private val context: Context) {
+class StorageManager(
+    private val context: Context,
+    /** Current sub-folder under Downloads, kept in sync with settings by the container. */
+    private val folderProvider: () -> String = { "Rakhsh" },
+    private val categoryFoldersProvider: () -> Boolean = { false },
+) {
+
+    /** Full relative path for a file of [category], e.g. "Download/Rakhsh/Video". */
+    private fun relativeFolder(category: Category): String {
+        val base = folderProvider().ifBlank { "Rakhsh" }
+        return if (categoryFoldersProvider()) "$base/${category.folder}" else base
+    }
 
     fun suggestedMime(fileName: String): String = when (fileName.substringAfterLast('.', "").lowercase()) {
         "mp4", "mkv", "avi", "mov", "webm", "flv", "ts" -> "video/*"
@@ -63,13 +75,13 @@ class StorageManager(private val context: Context) {
         else -> "application/octet-stream"
     }
 
-    fun openNew(fileName: String, mime: String?): TargetHandle {
+    fun openNew(fileName: String, mime: String?, category: Category = Category.OTHER): TargetHandle {
         val safeName = sanitize(fileName)
         val type = mime ?: suggestedMime(safeName)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            openMediaStore(safeName, type)
+            openMediaStore(safeName, type, relativeFolder(category))
         } else {
-            openLegacyFile(safeName)
+            openLegacyFile(safeName, relativeFolder(category))
         }
     }
 
@@ -118,20 +130,25 @@ class StorageManager(private val context: Context) {
 
     fun publicFolderLabel(): String =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            "${Environment.DIRECTORY_DOWNLOADS}/Rakhsh"
+            "${Environment.DIRECTORY_DOWNLOADS}/${folderProvider().ifBlank { "Rakhsh" }}"
         } else {
-            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Rakhsh")
-                .absolutePath
+            File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                folderProvider().ifBlank { "Rakhsh" },
+            ).absolutePath
         }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun openMediaStore(fileName: String, mime: String): TargetHandle {
+    private fun openMediaStore(fileName: String, mime: String, folder: String): TargetHandle {
         val resolver = context.contentResolver
         val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, fileName)
             put(MediaStore.Downloads.MIME_TYPE, mime)
-            put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Rakhsh")
+            put(
+                MediaStore.Downloads.RELATIVE_PATH,
+                "${Environment.DIRECTORY_DOWNLOADS}/$folder",
+            )
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
         val uri = resolver.insert(collection, values)
@@ -159,14 +176,18 @@ class StorageManager(private val context: Context) {
         return TargetHandle(pending, fileName, uri.toString(), isPublic = true)
     }
 
-    private fun openLegacyFile(fileName: String): TargetHandle {
+    private fun openLegacyFile(fileName: String, folderPath: String): TargetHandle {
         val dir = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            "Rakhsh",
+            folderPath,
         ).apply { if (!exists()) mkdirs() }
 
         val writable = dir.canWrite()
-        val folder = if (writable) dir else File(context.getExternalFilesDir(null), "Rakhsh").apply { mkdirs() }
+        val folder = if (writable) {
+            dir
+        } else {
+            File(context.getExternalFilesDir(null), folderPath).apply { mkdirs() }
+        }
         var file = File(folder, fileName)
         var counter = 1
         while (file.exists()) {

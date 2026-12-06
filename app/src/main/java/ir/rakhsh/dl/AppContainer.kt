@@ -14,6 +14,7 @@ import ir.rakhsh.dl.util.NetworkMonitor
 import ir.rakhsh.dl.util.NetworkState
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 
@@ -31,7 +32,16 @@ class AppContainer(context: Context) {
     val database: RakhshDatabase by lazy { RakhshDatabase.build(appContext) }
     val dao: DownloadDao by lazy { database.downloadDao() }
     val settings: SettingsRepository by lazy { SettingsRepository(appContext) }
-    val storage: StorageManager by lazy { StorageManager(appContext) }
+    private val folderHolder = java.util.concurrent.atomic.AtomicReference("Rakhsh")
+    private val categoryFoldersHolder = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    val storage: StorageManager by lazy {
+        StorageManager(
+            context = appContext,
+            folderProvider = { folderHolder.get() },
+            categoryFoldersProvider = { categoryFoldersHolder.get() },
+        )
+    }
     val notifier: Notifier by lazy { Notifier(appContext) }
     val network: NetworkState by lazy { NetworkState(appContext) }
 
@@ -68,7 +78,18 @@ class AppContainer(context: Context) {
         NetworkMonitor(appContext) { online -> manager.onNetworkChanged(online) }
     }
 
+    private val scope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default,
+    )
+
     init {
         networkMonitor.start()
+        // Keep the storage folder in sync with whatever the user picked in settings.
+        scope.launch {
+            settings.settings.collect { current ->
+                folderHolder.set(current.downloadFolder.ifBlank { "Rakhsh" })
+                categoryFoldersHolder.set(current.categoryFolders)
+            }
+        }
     }
 }

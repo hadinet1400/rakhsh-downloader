@@ -19,9 +19,9 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val settings: StateFlow<AppSettings> = container.settings.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
 
-    val storageLabel: String = container.storage.publicFolderLabel()
+    val storageLabel: String get() = container.storage.publicFolderLabel()
 
-    val freeSpaceBytes: Long = container.storage.freeSpaceBytes()
+    val freeSpaceBytes: Long get() = container.storage.freeSpaceBytes()
 
     fun applyPreset(preset: SpeedPreset) = viewModelScope.launch {
         container.settings.setMaxConcurrent(preset.concurrent)
@@ -133,6 +133,14 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setChargeOnly(value: Boolean) = viewModelScope.launch {
         container.settings.setChargeOnly(value)
         container.manager.pump()
+    }
+
+    fun setDownloadFolder(value: String) = viewModelScope.launch {
+        container.settings.setDownloadFolder(value)
+    }
+
+    fun setCategoryFolders(value: Boolean) = viewModelScope.launch {
+        container.settings.setCategoryFolders(value)
     }
 
     fun resetToDefaults() = viewModelScope.launch {
