@@ -143,6 +143,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         container.settings.setCategoryFolders(value)
     }
 
+    fun setDownloadTree(uri: String) = viewModelScope.launch {
+        container.settings.setDownloadTreeUri(uri)
+    }
+
     fun resetToDefaults() = viewModelScope.launch {
         container.settings.resetToDefaults()
     }

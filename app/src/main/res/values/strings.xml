@@ -267,4 +267,10 @@
     <string name="widget_idle">No active downloads</string>
     <string name="widget_active">%1$d downloading · %2$s</string>
     <string name="section_storage">Storage</string>
+    <string name="section_saf">Pick a folder</string>
+    <string name="saf_hint">Write into any folder you choose — SD card, cloud folder, anywhere. Rakhsh keeps the permission after a restart.</string>
+    <string name="saf_pick">Choose folder</string>
+    <string name="saf_clear">Use Downloads again</string>
+    <string name="saf_active">New downloads go to the folder you picked.</string>
+    <string name="add_speed_limit">Speed limit for this file</string>
 </resources>

@@ -112,6 +112,9 @@ class DownloadManager(
      */
     suspend fun enqueue(request: DownloadRequest): Long {
         val config = settings.settings.first()
+        val treeUri = request.treeUri ?: runCatching {
+            settings.settings.first().downloadTreeUri.takeIf { it.isNotBlank() }
+        }.getOrNull()
         val probed = runCatching { probe.probe(request.url, config.userAgent) }.getOrNull()
 
         val name = request.fileName?.takeIf { it.isNotBlank() }
@@ -132,6 +135,8 @@ class DownloadManager(
                 category = category,
                 status = DownloadStatus.QUEUED,
                 priority = request.priority,
+                speedLimitKbps = request.speedLimitKbps,
+                treeUri = treeUri,
             ),
         )
         pump()
@@ -381,7 +386,8 @@ class DownloadManager(
                 config = EngineConfig(
                     connections = config.connectionsPerDownload,
                     smartSplit = config.smartSplit,
-                    speedLimitBps = config.speedLimitKbps.toLong() * 1024L,
+                    speedLimitBps = (entity.speedLimitKbps.takeIf { it > 0 }
+                        ?: config.speedLimitKbps).toLong() * 1024L,
                     retryAttempts = config.retryAttempts,
                     bufferSize = config.bufferSizeKb * 1024,
                     userAgent = config.userAgent,

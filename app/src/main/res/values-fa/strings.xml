@@ -267,4 +267,10 @@
     <string name="widget_idle">دانلود فعالی نیست</string>
     <string name="widget_active">%1$d در حال دانلود · %2$s</string>
     <string name="section_storage">ذخیره‌سازی</string>
+    <string name="section_saf">انتخاب پوشه</string>
+    <string name="saf_hint">در هر پوشه‌ای که بخواهی بنویس — کارت حافظه، پوشهٔ ابری، هر جا. رخش مجوز را بعد از ری‌استارت هم نگه می‌دارد.</string>
+    <string name="saf_pick">انتخاب پوشه</string>
+    <string name="saf_clear">برگشت به Downloads</string>
+    <string name="saf_active">دانلودهای جدید در پوشه‌ای که انتخاب کردی ذخیره می‌شوند.</string>
+    <string name="add_speed_limit">محدودیت سرعت این فایل</string>
 </resources>

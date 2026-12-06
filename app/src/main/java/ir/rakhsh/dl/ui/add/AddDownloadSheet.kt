@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -81,6 +82,7 @@ fun AddDownloadSheet(
     var category by remember { mutableStateOf(Category.OTHER) }
     var categoryEdited by remember { mutableStateOf(false) }
     var startNow by remember { mutableStateOf(false) }
+    var limitMb by remember { mutableStateOf(0f) }
     var invalid by remember { mutableStateOf(false) }
 
     // As soon as a link looks complete, ask the server what it is — ADM's editor does this too.
@@ -225,6 +227,32 @@ fun AddDownloadSheet(
 
             Spacer(Modifier.height(12.dp))
 
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.add_speed_limit),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (limitMb == 0f) {
+                        stringResource(R.string.unlimited)
+                    } else {
+                        "${limitMb.toInt()} MB/s"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Slider(
+                value = limitMb,
+                onValueChange = { limitMb = it },
+                valueRange = 0f..10f,
+                steps = 9,
+            )
+
+            Spacer(Modifier.height(4.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -258,6 +286,7 @@ fun AddDownloadSheet(
                         name = name,
                         category = category,
                         priority = startNow,
+                        speedLimitKbps = (limitMb * 1024).toInt(),
                     )
                     onDismiss()
                 },

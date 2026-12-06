@@ -429,6 +429,30 @@ fun NetworkSettingsScreen(container: AppContainer, onBack: () -> Unit) {
 fun StorageSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     val viewModel = rememberSettingsViewModel(container)
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    var pickFolder by remember { mutableStateOf(false) }
+
+    val folderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            // Persisting the grant is what lets background downloads keep writing after a reboot.
+            runCatching {
+                container.context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            viewModel.setDownloadTree(uri.toString())
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(pickFolder) {
+        if (pickFolder) {
+            folderPicker.launch(null)
+            pickFolder = false
+        }
+    }
 
     SettingsScaffold(title = stringResource(R.string.section_storage), onBack = onBack) { padding ->
         LazyColumn(
@@ -462,6 +486,43 @@ fun StorageSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                         value = settings.downloadFolder,
                         onChange = viewModel::setDownloadFolder,
                     )
+                }
+            }
+
+            item {
+                SettingsCard(title = stringResource(R.string.section_saf)) {
+                    Text(
+                        text = stringResource(R.string.saf_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { pickFolder = true },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.saf_pick))
+                        }
+                        if (settings.downloadTreeUri.isNotBlank()) {
+                            TextButton(onClick = { viewModel.setDownloadTree("") }) {
+                                Text(stringResource(R.string.saf_clear))
+                            }
+                        }
+                    }
+                    if (settings.downloadTreeUri.isNotBlank()) {
+                        Text(
+                            text = stringResource(R.string.saf_active),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
 

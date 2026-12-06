@@ -83,7 +83,7 @@ class DownloadEngine(
         val mime = probed.mimeType ?: entity.mimeType ?: storage.suggestedMime(name)
 
         val handle = entity.localPath?.let { storage.openExisting(it, mime) }
-            ?: storage.openNew(name, mime, entity.category)
+            ?: storage.openNew(name, mime, entity.category, entity.treeUri)
 
         callbacks.onMetadata(
             EngineMetadata(

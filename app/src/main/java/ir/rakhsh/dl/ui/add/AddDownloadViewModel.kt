@@ -86,7 +86,13 @@ class AddDownloadViewModel(private val container: AppContainer) : ViewModel() {
      * Queues every link in the field. A single link keeps the name and category the user
      * picked; extra links get their own name and category detected from the URL.
      */
-    fun submit(raw: String, name: String?, category: Category, priority: Boolean): Int {
+    fun submit(
+        raw: String,
+        name: String?,
+        category: Category,
+        priority: Boolean,
+        speedLimitKbps: Int = 0,
+    ): Int {
         val links = extractLinks(raw)
         if (links.isEmpty()) return 0
 
@@ -99,6 +105,7 @@ class AddDownloadViewModel(private val container: AppContainer) : ViewModel() {
                         fileName = if (isFirst) name?.trim()?.takeIf { it.isNotEmpty() } else null,
                         category = if (isFirst) category else Category.OTHER,
                         priority = if (priority && isFirst) 1 else 0,
+                        speedLimitKbps = speedLimitKbps,
                     ),
                 )
             }

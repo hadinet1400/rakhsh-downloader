@@ -69,6 +69,8 @@ data class AppSettings(
     val downloadFolder: String = "Rakhsh",
     /** Put each category in its own sub-folder of [downloadFolder]. */
     val categoryFolders: Boolean = false,
+    /** Persisted SAF tree; empty means "use Downloads/<downloadFolder>". */
+    val downloadTreeUri: String = "",
 ) {
     /** The User-Agent sent to servers; some hosts reject unknown clients outright. */
     val userAgent: String?
@@ -115,6 +117,7 @@ class SettingsRepository(private val context: Context) {
         val CHARGE_ONLY = booleanPreferencesKey("charge_only")
         val FOLDER = stringPreferencesKey("download_folder")
         val CATEGORY_FOLDERS = booleanPreferencesKey("category_folders")
+        val TREE_URI = stringPreferencesKey("download_tree_uri")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data
@@ -150,6 +153,7 @@ class SettingsRepository(private val context: Context) {
                 chargeOnly = p[Keys.CHARGE_ONLY] ?: false,
                 downloadFolder = p[Keys.FOLDER]?.takeIf { it.isNotBlank() } ?: "Rakhsh",
                 categoryFolders = p[Keys.CATEGORY_FOLDERS] ?: false,
+                downloadTreeUri = p[Keys.TREE_URI] ?: "",
             )
         }
 
@@ -218,6 +222,8 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setCategoryFolders(value: Boolean) = edit { it[Keys.CATEGORY_FOLDERS] = value }
 
+    suspend fun setDownloadTreeUri(value: String) = edit { it[Keys.TREE_URI] = value }
+
     /** Puts every preference back to its default, keeping the user's downloads untouched. */
     suspend fun resetToDefaults() = edit { it.clear() }
 
@@ -252,6 +258,7 @@ class SettingsRepository(private val context: Context) {
         p[Keys.CHARGE_ONLY] = value.chargeOnly
         p[Keys.FOLDER] = value.downloadFolder
         p[Keys.CATEGORY_FOLDERS] = value.categoryFolders
+        p[Keys.TREE_URI] = value.downloadTreeUri
     }
 
     private suspend fun edit(block: (MutablePreferences) -> Unit) {

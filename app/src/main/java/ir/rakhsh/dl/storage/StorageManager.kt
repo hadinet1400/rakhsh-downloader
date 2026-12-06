@@ -46,6 +46,9 @@ class TargetHandle(
     val fileName: String,
     val location: String,
     val isPublic: Boolean,
+    /** Set only when the file lives in a tree the user picked through SAF. */
+    val treeUri: String? = null,
+    val treePath: String? = null,
 )
 
 class StorageManager(
@@ -75,9 +78,22 @@ class StorageManager(
         else -> "application/octet-stream"
     }
 
-    fun openNew(fileName: String, mime: String?, category: Category = Category.OTHER): TargetHandle {
+    /**
+     * Opens a destination. A saved tree wins over the default folder, so a download that was
+     * started into a picked folder keeps writing there after a pause or a reboot.
+     */
+    fun openNew(
+        fileName: String,
+        mime: String?,
+        category: Category = Category.OTHER,
+        treeUri: String? = null,
+    ): TargetHandle {
         val safeName = sanitize(fileName)
         val type = mime ?: suggestedMime(safeName)
+        if (treeUri != null) {
+            openInTree(treeUri, safeName, type)?.let { return it }
+            // The tree was revoked (folder deleted or permission removed); fall back quietly.
+        }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             openMediaStore(safeName, type, relativeFolder(category))
         } else {
@@ -137,6 +153,56 @@ class StorageManager(
                 folderProvider().ifBlank { "Rakhsh" },
             ).absolutePath
         }
+
+    /**
+     * Creates a file inside a tree the user granted. Returns null when the grant is gone,
+     * so the caller can fall back to the default folder instead of failing the download.
+     */
+    private fun openInTree(treeUri: String, fileName: String, mime: String): TargetHandle? = runCatching {
+        val tree = android.provider.DocumentsContract.buildDocumentUriUsingTree(
+            Uri.parse(treeUri),
+            android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(treeUri)),
+        )
+        val created = android.provider.DocumentsContract.createDocument(
+            context.contentResolver,
+            tree,
+            mime,
+            uniqueNameInTree(Uri.parse(treeUri), tree, fileName),
+        ) ?: return null
+
+        val pfd = context.contentResolver.openFileDescriptor(created, "rw") ?: return null
+        val out = java.io.FileOutputStream(pfd.fileDescriptor)
+        val target = ChannelTarget(out.channel) { runCatching { pfd.close() } }
+        TargetHandle(
+            target = target,
+            fileName = fileName,
+            location = created.toString(),
+            isPublic = true,
+            treeUri = treeUri,
+            treePath = created.toString(),
+        )
+    }.getOrNull()
+
+    /** SAF happily overwrites random names, so ask for a fresh one when it already exists. */
+    private fun uniqueNameInTree(treeUri: Uri, parent: Uri, fileName: String): String {
+        val existing = runCatching {
+            android.provider.DocumentsContract.listDocuments(context.contentResolver, parent)
+        }.getOrNull()
+        val names = existing?.values?.flatMap { it }?.mapNotNull { doc ->
+            doc.get(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+        }.orEmpty()
+
+        if (fileName !in names) return fileName
+
+        val base = fileName.substringBeforeLast('.', fileName)
+        val ext = fileName.substringAfterLast('.', "")
+        var counter = 1
+        while (true) {
+            val candidate = if (ext.isEmpty()) "$base ($counter)" else "$base ($counter).$ext"
+            if (candidate !in names) return candidate
+            counter++
+        }
+    }
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun openMediaStore(fileName: String, mime: String, folder: String): TargetHandle {

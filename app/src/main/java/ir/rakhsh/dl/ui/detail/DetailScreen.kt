@@ -513,6 +513,18 @@ private fun PartRow(index: Int, total: Int, downloaded: Long, size: Long, done: 
     }
 }
 
+/** Some servers send a generic type; the extension is a better hint for the viewer. */
+private fun guessMime(fileName: String): String = when (fileName.substringAfterLast('.', "").lowercase()) {
+    "mp4", "mkv", "avi", "webm" -> "video/*"
+    "mp3", "m4a", "ogg", "opus", "wav", "flac" -> "audio/*"
+    "jpg", "jpeg", "png", "gif", "webp" -> "image/*"
+    "pdf" -> "application/pdf"
+    "apk" -> "application/vnd.android.package-archive"
+    "zip" -> "application/zip"
+    "txt" -> "text/plain"
+    else -> "*/*"
+}
+
 private fun hostOf(url: String): String = runCatching {
     java.net.URI(url).host ?: url
 }.getOrDefault(url)
@@ -534,9 +546,13 @@ private fun openDownloaded(context: android.content.Context, entity: DownloadEnt
                 File(path),
             )
         }
+        val mime = entity.mimeType ?: guessMime(entity.fileName)
         val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, entity.mimeType ?: "*/*")
+            .setDataAndType(uri, mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (context !is android.app.Activity) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         context.startActivity(intent)
     }
 }

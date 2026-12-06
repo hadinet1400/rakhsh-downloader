@@ -76,4 +76,8 @@ data class DownloadRequest(
     val mimeType: String? = null,
     /** 1 means "start before everything else in the queue". */
     val priority: Int = 0,
+    /** Per-download cap in KB/s; 0 falls back to the global limit. */
+    val speedLimitKbps: Int = 0,
+    /** Optional SAF tree to write into instead of the default Downloads folder. */
+    val treeUri: String? = null,
 )

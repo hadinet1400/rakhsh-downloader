@@ -25,6 +25,12 @@ data class DownloadEntity(
     val category: Category = Category.OTHER,
     val localPath: String? = null,
     val priority: Int = 0,
+    /** Per-download cap in KB/s; 0 means "use the global limit". */
+    val speedLimitKbps: Int = 0,
+    /** When set, this download writes into a user-picked tree instead of Downloads. */
+    val treeUri: String? = null,
+    /** Path of the file inside the picked tree; needed to open or delete it later. */
+    val treePath: String? = null,
 )
 
 @Entity(
