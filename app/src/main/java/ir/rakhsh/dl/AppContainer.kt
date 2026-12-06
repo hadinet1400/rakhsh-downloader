@@ -9,6 +9,8 @@ import ir.rakhsh.dl.engine.DownloadEngine
 import ir.rakhsh.dl.engine.DownloadManager
 import ir.rakhsh.dl.engine.HttpProbe
 import ir.rakhsh.dl.engine.Notifier
+import ir.rakhsh.dl.data.backup.WebDavBackup
+import ir.rakhsh.dl.engine.hls.HlsDownloader
 import ir.rakhsh.dl.storage.StorageManager
 import ir.rakhsh.dl.util.NetworkMonitor
 import ir.rakhsh.dl.util.NetworkState
@@ -64,11 +66,16 @@ class AppContainer(context: Context) {
     }
 
     val manager: DownloadManager by lazy {
-        DownloadManager(appContext, dao, settings, engine, storage, notifier, network, probe)
+        DownloadManager(
+            appContext, dao, settings, engine, storage, notifier, network, probe,
+            HlsDownloader(appContext, client),
+        )
     }
 
+    val webDav: WebDavBackup by lazy { WebDavBackup(client) }
+
     val backup: BackupManager by lazy {
-        BackupManager(appContext, settings, dao, manager)
+        BackupManager(appContext, settings, dao, manager, webDav)
     }
 
     /** Links handed over by share intents, consumed by the add sheet. */

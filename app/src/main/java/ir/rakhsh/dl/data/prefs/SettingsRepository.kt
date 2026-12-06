@@ -71,6 +71,9 @@ data class AppSettings(
     val categoryFolders: Boolean = false,
     /** Persisted SAF tree; empty means "use Downloads/<downloadFolder>". */
     val downloadTreeUri: String = "",
+    val webDavUrl: String = "",
+    val webDavUser: String = "",
+    val webDavPassword: String = "",
 ) {
     /** The User-Agent sent to servers; some hosts reject unknown clients outright. */
     val userAgent: String?
@@ -118,6 +121,9 @@ class SettingsRepository(private val context: Context) {
         val FOLDER = stringPreferencesKey("download_folder")
         val CATEGORY_FOLDERS = booleanPreferencesKey("category_folders")
         val TREE_URI = stringPreferencesKey("download_tree_uri")
+        val WEBDAV_URL = stringPreferencesKey("webdav_url")
+        val WEBDAV_USER = stringPreferencesKey("webdav_user")
+        val WEBDAV_PASS = stringPreferencesKey("webdav_pass")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data
@@ -154,6 +160,9 @@ class SettingsRepository(private val context: Context) {
                 downloadFolder = p[Keys.FOLDER]?.takeIf { it.isNotBlank() } ?: "Rakhsh",
                 categoryFolders = p[Keys.CATEGORY_FOLDERS] ?: false,
                 downloadTreeUri = p[Keys.TREE_URI] ?: "",
+                webDavUrl = p[Keys.WEBDAV_URL] ?: "",
+                webDavUser = p[Keys.WEBDAV_USER] ?: "",
+                webDavPassword = p[Keys.WEBDAV_PASS] ?: "",
             )
         }
 
@@ -224,6 +233,12 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setDownloadTreeUri(value: String) = edit { it[Keys.TREE_URI] = value }
 
+    suspend fun setWebDav(url: String, user: String, password: String) = edit {
+        it[Keys.WEBDAV_URL] = url.trim()
+        it[Keys.WEBDAV_USER] = user.trim()
+        it[Keys.WEBDAV_PASS] = password
+    }
+
     /** Puts every preference back to its default, keeping the user's downloads untouched. */
     suspend fun resetToDefaults() = edit { it.clear() }
 
@@ -259,6 +274,9 @@ class SettingsRepository(private val context: Context) {
         p[Keys.FOLDER] = value.downloadFolder
         p[Keys.CATEGORY_FOLDERS] = value.categoryFolders
         p[Keys.TREE_URI] = value.downloadTreeUri
+        p[Keys.WEBDAV_URL] = value.webDavUrl
+        p[Keys.WEBDAV_USER] = value.webDavUser
+        p[Keys.WEBDAV_PASS] = value.webDavPassword
     }
 
     private suspend fun edit(block: (MutablePreferences) -> Unit) {

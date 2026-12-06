@@ -573,6 +573,8 @@ private fun FolderNameRow(value: String, onChange: (String) -> Unit) {
 @Composable
 fun BackupSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     val context = LocalContext.current
+    val viewModel = rememberSettingsViewModel(container)
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var busy by remember { mutableStateOf(false) }
@@ -626,35 +628,73 @@ fun BackupSettingsScreen(container: AppContainer, onBack: () -> Unit) {
             )
         },
     ) { inner ->
-        Column(
-            modifier = Modifier
-                .padding(inner)
-                .padding(16.dp),
+        LazyColumn(
+            modifier = Modifier.padding(inner),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SettingsCard(title = null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = { exportLauncher.launch("rakhsh-backup.json") },
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f),
-                    ) { Text(stringResource(R.string.backup_export)) }
+            item {
+                SettingsCard(title = null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { exportLauncher.launch("rakhsh-backup.json") },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f),
+                        ) { Text(stringResource(R.string.backup_export)) }
 
-                    OutlinedButton(
-                        onClick = { importLauncher.launch(arrayOf("application/json")) },
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f),
-                    ) { Text(stringResource(R.string.backup_import)) }
+                        OutlinedButton(
+                            onClick = { importLauncher.launch(arrayOf("application/json")) },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f),
+                        ) { Text(stringResource(R.string.backup_import)) }
+                    }
+                    Text(
+                        text = stringResource(R.string.backup_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    )
                 }
-                Text(
-                    text = stringResource(R.string.backup_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            }
+
+            item {
+                WebDavCard(
+                    initial = settings,
+                    busy = busy,
+                    onSave = { url, user, pass -> viewModel.setWebDav(url, user, pass) },
+                    onUpload = {
+                        scope.launch {
+                            busy = true
+                            val message = runCatching { container.backup.uploadToWebDav() }.fold(
+                                onSuccess = { context.getString(R.string.webdav_upload_done) },
+                                onFailure = { context.getString(R.string.webdav_failed) },
+                            )
+                            busy = false
+                            snackbar.showSnackbar(message)
+                        }
+                    },
+                    onRestore = {
+                        scope.launch {
+                            busy = true
+                            val message = runCatching { container.backup.restoreFromWebDav() }.fold(
+                                onSuccess = { summary ->
+                                    context.getString(
+                                        R.string.backup_import_done,
+                                        summary.queued,
+                                        summary.skipped,
+                                    )
+                                },
+                                onFailure = { context.getString(R.string.webdav_failed) },
+                            )
+                            busy = false
+                            snackbar.showSnackbar(message)
+                        }
+                    },
                 )
             }
         }
@@ -875,6 +915,79 @@ internal fun PlusCard() {
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun WebDavCard(
+    initial: ir.rakhsh.dl.data.prefs.AppSettings,
+    busy: Boolean,
+    onSave: (String, String, String) -> Unit,
+    onUpload: () -> Unit,
+    onRestore: () -> Unit,
+) {
+    var url by remember(initial.webDavUrl) { mutableStateOf(initial.webDavUrl) }
+    var user by remember(initial.webDavUser) { mutableStateOf(initial.webDavUser) }
+    var password by remember(initial.webDavPassword) { mutableStateOf(initial.webDavPassword) }
+
+    SettingsCard(title = stringResource(R.string.section_webdav)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            OutlinedTextField(
+                value = url,
+                onValueChange = { url = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.webdav_url)) },
+                placeholder = { Text("https://cloud.example.com/remote.php/dav/files/me/Rakhsh") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = user,
+                onValueChange = { user = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.webdav_user)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.webdav_password)) },
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = { onSave(url, user, password) },
+                    enabled = !busy && url.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.action_save)) }
+
+                OutlinedButton(
+                    onClick = {
+                        onSave(url, user, password)
+                        onUpload()
+                    },
+                    enabled = !busy && url.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.webdav_upload)) }
+            }
+            Spacer(Modifier.height(8.dp))
+            TextButton(
+                onClick = {
+                    onSave(url, user, password)
+                    onRestore()
+                },
+                enabled = !busy && url.isNotBlank(),
+            ) { Text(stringResource(R.string.webdav_restore)) }
+            Text(
+                text = stringResource(R.string.webdav_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

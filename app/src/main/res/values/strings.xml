@@ -273,4 +273,13 @@
     <string name="saf_clear">Use Downloads again</string>
     <string name="saf_active">New downloads go to the folder you picked.</string>
     <string name="add_speed_limit">Speed limit for this file</string>
+    <string name="section_webdav">Cloud backup (WebDAV)</string>
+    <string name="webdav_url">Folder address</string>
+    <string name="webdav_user">Username</string>
+    <string name="webdav_password">Password</string>
+    <string name="webdav_upload">Upload</string>
+    <string name="webdav_restore">Restore from cloud</string>
+    <string name="webdav_upload_done">Backup uploaded</string>
+    <string name="webdav_failed">Cloud backup failed</string>
+    <string name="webdav_hint">Works with Nextcloud, ownCloud and most NAS boxes. Use the full folder address, not the server home page.</string>
 </resources>

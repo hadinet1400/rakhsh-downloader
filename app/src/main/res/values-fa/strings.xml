@@ -273,4 +273,13 @@
     <string name="saf_clear">برگشت به Downloads</string>
     <string name="saf_active">دانلودهای جدید در پوشه‌ای که انتخاب کردی ذخیره می‌شوند.</string>
     <string name="add_speed_limit">محدودیت سرعت این فایل</string>
+    <string name="section_webdav">پشتیبان ابری (WebDAV)</string>
+    <string name="webdav_url">آدرس پوشه</string>
+    <string name="webdav_user">نام کاربری</string>
+    <string name="webdav_password">گذرواژه</string>
+    <string name="webdav_upload">بارگذاری</string>
+    <string name="webdav_restore">بازیابی از ابر</string>
+    <string name="webdav_upload_done">پشتیبان بارگذاری شد</string>
+    <string name="webdav_failed">پشتیبان ابری ناموفق بود</string>
+    <string name="webdav_hint">با Nextcloud، ownCloud و بیشتر NASها کار می‌کند. آدرس کامل پوشه را بده، نه صفحهٔ اصلی سرور.</string>
 </resources>

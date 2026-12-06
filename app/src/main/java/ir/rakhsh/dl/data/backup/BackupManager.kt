@@ -30,9 +30,48 @@ class BackupManager(
     private val settings: SettingsRepository,
     private val dao: DownloadDao,
     private val manager: DownloadManager,
+    private val webDav: WebDavBackup? = null,
 ) {
 
+    /** Uploads the same JSON the file export writes, to the configured WebDAV folder. */
+    suspend fun uploadToWebDav(): Int {
+        val client = webDav ?: throw IllegalStateException("WebDAV is not available")
+        val current = settings.settings.first()
+        val target = webDavTarget(current)
+        val (json, count) = buildJson()
+        client.ensureFolder(target)
+        client.upload(target, json)
+        return count
+    }
+
+    /** Pulls the backup from WebDAV and restores it exactly like a local file. */
+    suspend fun restoreFromWebDav(): BackupSummary {
+        val client = webDav ?: throw IllegalStateException("WebDAV is not available")
+        val current = settings.settings.first()
+        return importJson(client.download(webDavTarget(current)))
+    }
+
+    private fun webDavTarget(current: AppSettings): WebDavTarget {
+        if (current.webDavUrl.isBlank()) {
+            throw IllegalStateException("No WebDAV address configured")
+        }
+        return WebDavTarget(
+            baseUrl = current.webDavUrl,
+            username = current.webDavUser,
+            password = current.webDavPassword,
+        )
+    }
+
     suspend fun exportTo(uri: Uri): Int = withContext(Dispatchers.IO) {
+        val (json, count) = buildJson()
+        context.contentResolver.openOutputStream(uri)?.use { stream ->
+            stream.write(json.toByteArray())
+        } ?: throw IllegalStateException("Could not open the target file")
+        count
+    }
+
+    /** The same payload WebDAV uploads, exposed so both paths stay identical. */
+    suspend fun buildJson(): Pair<String, Int> = withContext(Dispatchers.IO) {
         val current = settings.settings.first()
         val downloads = dao.all()
 
@@ -56,17 +95,18 @@ class BackupManager(
             put("downloads", list)
         }
 
-        context.contentResolver.openOutputStream(uri)?.use { stream ->
-            stream.write(root.toString(2).toByteArray())
-        } ?: throw IllegalStateException("Could not open the target file")
-
-        downloads.size
+        root.toString(2) to downloads.size
     }
 
     suspend fun importFrom(uri: Uri): BackupSummary = withContext(Dispatchers.IO) {
         val text = context.contentResolver.openInputStream(uri)?.use { stream ->
             readBounded(stream, MAX_BYTES)
         } ?: throw IllegalStateException("Could not open the backup file")
+        importJson(text)
+    }
+
+    /** Restores from already-loaded JSON, used by WebDAV and by file import alike. */
+    suspend fun importJson(text: String): BackupSummary = withContext(Dispatchers.IO) {
 
         val root = JSONObject(text)
         if (root.optString("format") != FORMAT) {

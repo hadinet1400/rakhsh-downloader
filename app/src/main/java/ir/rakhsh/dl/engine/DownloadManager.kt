@@ -10,6 +10,8 @@ import ir.rakhsh.dl.data.model.DownloadStatus
 import ir.rakhsh.dl.data.model.LiveProgress
 import ir.rakhsh.dl.data.prefs.AppSettings
 import ir.rakhsh.dl.data.prefs.SettingsRepository
+import ir.rakhsh.dl.engine.hls.HlsDownloader
+import ir.rakhsh.dl.engine.hls.HlsManifest
 import ir.rakhsh.dl.storage.StorageManager
 import ir.rakhsh.dl.util.NetworkState
 import ir.rakhsh.dl.util.PowerState
@@ -51,6 +53,7 @@ class DownloadManager(
     private val notifier: Notifier,
     private val network: NetworkState,
     private val probe: HttpProbe,
+    private val hls: HlsDownloader,
     private val power: PowerState = PowerState(context),
 ) {
 
@@ -380,6 +383,12 @@ class DownloadManager(
         }
 
         try {
+            if (HlsManifest.isHls(entity.url)) {
+                downloadHls(entity, config, callbacks)
+                settled = true
+                return
+            }
+
             val result = engine.run(
                 entity = entity,
                 savedParts = saved,
@@ -437,6 +446,70 @@ class DownloadManager(
             latestParts.remove(entity.id)
             lastPersist.remove(entity.id)
         }
+    }
+
+    /**
+     * HLS is a list of small files rather than one range-capable URL, so it gets its own path.
+     * The merged file is copied into the normal destination, which keeps resume and storage
+     * behaviour identical for the user.
+     */
+    private suspend fun downloadHls(
+        entity: DownloadEntity,
+        config: AppSettings,
+        callbacks: EngineCallbacks,
+    ) {
+        callbacks.onStatus(DownloadStatus.DOWNLOADING)
+
+        val merged = hls.download(
+            url = entity.url,
+            userAgent = config.userAgent,
+            connections = config.connectionsPerDownload.coerceAtMost(6),
+        ) { progress ->
+            val speed = 0L
+            callbacks.onProgress(
+                LiveProgress(
+                    downloaded = progress.bytes,
+                    total = progress.bytes,
+                    speedBps = speed,
+                    partsDone = progress.segmentsDone,
+                    partsTotal = progress.segmentsTotal,
+                ),
+            )
+        }
+
+        val name = entity.fileName.removeSuffix(".m3u8").let {
+            if (it.endsWith(".ts", ignoreCase = true)) it else "$it.ts"
+        }
+
+        val handle = storage.openNew(name, "video/mp2t", entity.category, entity.treeUri)
+        merged.inputStream().use { input ->
+            var position = 0L
+            val buffer = ByteArray(256 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                handle.target.writeAt(position, buffer, 0, read)
+                position += read
+            }
+        }
+        handle.target.finish()
+        merged.delete()
+
+        withContext(NonCancellable) {
+            runCatching {
+                dao.markCompleted(entity.id, handle.location, System.currentTimeMillis())
+            }
+        }
+
+        notifier.notifyCompleted(
+            fileName = handle.fileName,
+            size = handle.target.size(),
+            sound = config.sound,
+            vibrate = config.vibrate,
+            location = handle.location,
+            mimeType = "video/mp2t",
+            openFile = config.openAfterComplete,
+        )
     }
 
     private companion object {

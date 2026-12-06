@@ -147,6 +147,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         container.settings.setDownloadTreeUri(uri)
     }
 
+    fun setWebDav(url: String, user: String, password: String) = viewModelScope.launch {
+        container.settings.setWebDav(url, user, password)
+    }
+
     fun resetToDefaults() = viewModelScope.launch {
         container.settings.resetToDefaults()
     }
