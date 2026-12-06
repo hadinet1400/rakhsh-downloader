@@ -1,0 +1,125 @@
+package ir.rakhsh.dl.engine
+
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import ir.rakhsh.dl.RakhshApp
+import ir.rakhsh.dl.data.prefs.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+class DownloadService : Service() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private lateinit var manager: DownloadManager
+    private lateinit var notifier: Notifier
+    private lateinit var settings: SettingsRepository
+    private var observer: Job? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val container = (application as RakhshApp).container
+        manager = container.manager
+        notifier = container.notifier
+        settings = container.settings
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_PAUSE_ALL -> scope.launch { manager.pauseAll() }
+            ACTION_RESUME_ALL -> scope.launch { manager.resumeAll() }
+        }
+
+        promoteToForeground()
+        observe()
+        return START_STICKY
+    }
+
+    private fun promoteToForeground() {
+        val live = manager.live.value
+        val notification = notifier.buildProgress(
+            activeCount = live.size,
+            totalDownloaded = live.values.sumOf { it.downloaded },
+            totalBytes = live.values.sumOf { it.total.coerceAtLeast(0) },
+            speedBps = live.values.sumOf { it.speedBps },
+            title = null,
+            paused = manager.pausedAll.value,
+        )
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    Notifier.NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                )
+            } else {
+                startForeground(Notifier.NOTIFICATION_ID, notification)
+            }
+        }
+    }
+
+    private fun observe() {
+        if (observer?.isActive == true) return
+        observer = scope.launch {
+            combine(manager.live, settings.settings) { live, config -> live to config.notifyProgress }
+                .collect { (live, showProgress) ->
+                    if (live.isEmpty()) {
+                        delay(2500)
+                        if (manager.live.value.isEmpty()) {
+                            ServiceCompat.stopForeground(
+                                this@DownloadService,
+                                ServiceCompat.STOP_FOREGROUND_REMOVE,
+                            )
+                            stopSelf()
+                            return@collect
+                        }
+                    }
+
+                    notifier.update(
+                        notifier.buildProgress(
+                            activeCount = live.size,
+                            totalDownloaded = live.values.sumOf { it.downloaded },
+                            totalBytes = live.values.sumOf { it.total.coerceAtLeast(0) },
+                            speedBps = live.values.sumOf { it.speedBps },
+                            title = null,
+                            paused = manager.pausedAll.value,
+                            showProgress = showProgress,
+                        ),
+                    )
+                }
+        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val ACTION_PAUSE_ALL = "ir.rakhsh.dl.PAUSE_ALL"
+        const val ACTION_RESUME_ALL = "ir.rakhsh.dl.RESUME_ALL"
+
+        fun ensureRunning(context: Context) {
+            runCatching {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, DownloadService::class.java),
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,82 @@
+package ir.rakhsh.dl.data.model
+
+import ir.rakhsh.dl.data.db.DownloadEntity
+import ir.rakhsh.dl.data.db.DownloadPartEntity
+
+/** A live snapshot the engine publishes while a file is moving. */
+data class LiveProgress(
+    val downloaded: Long,
+    val total: Long,
+    val speedBps: Long,
+    val partsDone: Int,
+    val partsTotal: Int,
+)
+
+/** How far one connection has got through its slice of the file. */
+data class PartSlice(
+    val progress: Float,
+    val done: Boolean,
+)
+
+/** Everything a list row needs, merged from the database row and the live snapshot. */
+data class DownloadItem(
+    val id: Long,
+    val url: String,
+    val fileName: String,
+    val status: DownloadStatus,
+    val category: Category,
+    val downloaded: Long,
+    val total: Long,
+    val speedBps: Long,
+    val partsDone: Int,
+    val partsTotal: Int,
+    val errorMessage: String?,
+    val createdAt: Long,
+    /** One entry per connection, in file order; empty until the engine has planned the split. */
+    val parts: List<PartSlice> = emptyList(),
+) {
+    val progress: Float
+        get() = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
+
+    val isIndeterminate: Boolean
+        get() = total <= 0 && status.isActive
+
+    companion object {
+        fun from(
+            entity: DownloadEntity,
+            live: LiveProgress?,
+            parts: List<DownloadPartEntity>? = null,
+        ): DownloadItem = DownloadItem(
+            id = entity.id,
+            url = entity.url,
+            fileName = entity.fileName,
+            status = live?.let { entity.status } ?: entity.status,
+            category = entity.category,
+            downloaded = live?.downloaded ?: entity.downloadedBytes,
+            total = live?.total?.takeIf { it > 0 } ?: entity.totalBytes,
+            speedBps = live?.speedBps ?: 0L,
+            partsDone = live?.partsDone ?: 0,
+            partsTotal = live?.partsTotal ?: 0,
+            errorMessage = entity.errorMessage,
+            createdAt = entity.createdAt,
+            parts = parts?.map { part ->
+                PartSlice(
+                    progress = if (part.size > 0) {
+                        (part.downloaded.toFloat() / part.size).coerceIn(0f, 1f)
+                    } else if (part.done) 1f else 0f,
+                    done = part.done,
+                )
+            } ?: emptyList(),
+        )
+    }
+}
+
+/** What the user asked us to download, before it becomes a database row. */
+data class DownloadRequest(
+    val url: String,
+    val fileName: String? = null,
+    val category: Category = Category.OTHER,
+    val mimeType: String? = null,
+    /** 1 means "start before everything else in the queue". */
+    val priority: Int = 0,
+)

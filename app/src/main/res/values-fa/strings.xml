@@ -172,4 +172,22 @@
     <string name="error_range">این سرور دانلود بخش‌بخش را پشتیبانی نمی‌کند</string>
     <string name="error_storage">نوشتن فایل روی حافظه ناموفق بود</string>
     <string name="error_unknown">خطای نامشخص رخ داد</string>
+
+    <string name="parts_progress">%1$d از %2$d بخش</string>
+    <string name="part_label">بخش %1$d از %2$d</string>
+
+    <string name="inspecting">در حال خواندن اطلاعات لینک…</string>
+    <string name="inspect_hint">لینک را بچسبان — رخش نام، حجم و نوعش را می‌گیرد.</string>
+    <string name="inspect_no_name">نام از روی لینک تشخیص داده شد</string>
+    <string name="inspect_unknown_size">حجم نامشخص</string>
+    <string name="inspect_resumable">ادامه‌پذیر</string>
+    <string name="inspect_single_stream">تک‌اتصال</string>
+
+    <string name="add_start_now">شروع فوری</string>
+    <string name="add_start_now_desc">به‌جای انتظار در صف، اول از همه شروع شود.</string>
+    <string name="pref_open_after">باز کردن فایل پس از تکمیل</string>
+    <string name="pref_open_after_desc">با زدن اعلان پایان، خود فایل باز می‌شود.</string>
+    <string name="action_delete_all">حذف همه</string>
+    <string name="delete_all_title">همهٔ دانلودها حذف شوند؟</string>
+    <string name="delete_all_body">کل فهرست پاک می‌شود. خودت انتخاب کن فایل‌های دانلودشده روی گوشی بمانند یا نه.</string>
 </resources>

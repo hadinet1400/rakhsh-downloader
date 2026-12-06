@@ -13,28 +13,35 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "app.rakhsh.downloader"
+    namespace = "ir.rakhsh.dl"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.rakhsh.downloader"
+        applicationId = "ir.rakhsh.dl"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         resourceConfigurations += listOf("fa", "en")
         vectorDrawables.useSupportLibrary = true
     }
 
     signingConfigs {
-        val storeFilePath = keystoreProps.getProperty("storeFile")
-        if (keystoreFile.exists() && storeFilePath != null) {
+        val storeFilePath = keystoreProps.getProperty("storeFile") ?: "signing/rakhsh-release.p12"
+        val releaseKeystore = rootProject.file(storeFilePath)
+
+        // Empty env vars (secrets not configured) must not override the committed values.
+        fun envOr(name: String, fallback: String?): String? =
+            System.getenv(name)?.takeIf { it.isNotBlank() } ?: fallback
+
+        if (releaseKeystore.exists()) {
             create("release") {
-                storeFile = rootProject.file(storeFilePath)
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
+                storeFile = releaseKeystore
+                storePassword = envOr("RAKHSH_STORE_PASSWORD", keystoreProps.getProperty("storePassword"))
+                keyAlias = envOr("RAKHSH_KEY_ALIAS", keystoreProps.getProperty("keyAlias"))
+                keyPassword = envOr("RAKHSH_KEY_PASSWORD", keystoreProps.getProperty("keyPassword"))
+                storeType = "PKCS12"
             }
         }
     }

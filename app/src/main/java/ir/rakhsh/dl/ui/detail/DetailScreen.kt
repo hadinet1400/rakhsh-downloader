@@ -1,0 +1,455 @@
+package ir.rakhsh.dl.ui.detail
+
+import android.content.Intent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import ir.rakhsh.dl.AppContainer
+import ir.rakhsh.dl.R
+import ir.rakhsh.dl.data.db.DownloadEntity
+import ir.rakhsh.dl.data.model.PartSlice
+import ir.rakhsh.dl.data.model.DownloadStatus
+import ir.rakhsh.dl.ui.components.CategoryBadge
+import ir.rakhsh.dl.ui.components.SegmentedProgress
+import ir.rakhsh.dl.ui.components.SpeedChart
+import ir.rakhsh.dl.ui.components.errorLabel
+import ir.rakhsh.dl.util.formatBytes
+import ir.rakhsh.dl.util.formatDate
+import ir.rakhsh.dl.util.formatEta
+import ir.rakhsh.dl.util.formatSpeed
+import java.io.File
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DetailScreen(
+    container: AppContainer,
+    id: Long,
+    onBack: () -> Unit,
+) {
+    val viewModel: DetailViewModel = viewModel(
+        factory = viewModelFactory { initializer { DetailViewModel(container, id) } },
+    )
+    val entity by viewModel.entity.collectAsStateWithLifecycle()
+    val parts by viewModel.parts.collectAsStateWithLifecycle()
+    val live by viewModel.live.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    var confirmDelete by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf(listOf<Float>()) }
+
+    val speed = live?.speedBps ?: 0L
+    LaunchedEffect(speed) {
+        if (speed > 0) history = (history + speed.toFloat()).takeLast(40)
+    }
+
+    val downloaded = live?.downloaded ?: entity?.downloadedBytes ?: 0L
+    val total = live?.total?.takeIf { it > 0 } ?: entity?.totalBytes ?: -1L
+    val progress = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val status = entity?.status ?: DownloadStatus.QUEUED
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.detail_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { confirmDelete = true }) {
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+    ) { padding ->
+        if (entity == null) return@Scaffold
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CategoryBadge(category = entity!!.category, size = 56.dp)
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(
+                        text = entity!!.fileName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = if (status == DownloadStatus.FAILED) {
+                            errorLabel(entity!!.errorMessage)
+                        } else {
+                            statusLabel(status)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (status == DownloadStatus.FAILED) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = String.format(Locale.US, "%d%%", (progress * 100).toInt()),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = buildString {
+                        append(formatBytes(downloaded))
+                        if (total > 0) {
+                            append(" / ")
+                            append(formatBytes(total))
+                        }
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
+
+            Spacer(Modifier.height(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.detail_parts),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                if (parts.size > 1) {
+                    Text(
+                        text = stringResource(
+                            R.string.parts_progress,
+                            parts.count { it.done },
+                            parts.size,
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            SegmentedProgress(
+                parts = parts.map { part ->
+                    PartSlice(
+                        progress = if (part.size > 0) {
+                            (part.downloaded.toFloat() / part.size).coerceIn(0f, 1f)
+                        } else if (part.done) 1f else 0f,
+                        done = part.done,
+                    )
+                },
+                height = 14.dp,
+            )
+
+            if (parts.size in 2..40) {
+                Spacer(Modifier.height(12.dp))
+                parts.forEach { part ->
+                    PartRow(
+                        index = part.idx + 1,
+                        total = parts.size,
+                        downloaded = part.downloaded,
+                        size = part.size,
+                        done = part.done,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatCard(
+                    label = stringResource(R.string.detail_speed),
+                    value = formatSpeed(speed),
+                    modifier = Modifier.weight(1f),
+                )
+                StatCard(
+                    label = stringResource(R.string.detail_remaining),
+                    value = formatEta(total - downloaded, speed) ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+                StatCard(
+                    label = stringResource(R.string.detail_size),
+                    value = formatBytes(total),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (history.size > 1) {
+                Spacer(Modifier.height(20.dp))
+                SpeedChart(points = history)
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            InfoRow(label = stringResource(R.string.detail_server), value = hostOf(entity!!.url))
+            InfoRow(label = stringResource(R.string.detail_created), value = formatDate(entity!!.createdAt))
+            entity!!.localPath?.let { path ->
+                InfoRow(label = stringResource(R.string.detail_path), value = displayPath(path))
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                when (status) {
+                    DownloadStatus.CONNECTING, DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED -> {
+                        Button(onClick = { viewModel.pause() }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Filled.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.action_pause))
+                        }
+                    }
+
+                    DownloadStatus.PAUSED -> {
+                        Button(onClick = { viewModel.resume() }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.action_resume))
+                        }
+                    }
+
+                    DownloadStatus.FAILED, DownloadStatus.CANCELED -> {
+                        Button(onClick = { viewModel.retry() }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.action_retry))
+                        }
+                    }
+
+                    DownloadStatus.COMPLETED -> {
+                        FilledTonalButton(
+                            onClick = { openDownloaded(context, entity!!) },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.action_open))
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(40.dp))
+        }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.action_delete)) },
+            text = { Text(stringResource(R.string.delete_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    viewModel.delete(deleteFile = true)
+                    onBack()
+                }) { Text(stringResource(R.string.action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(110.dp),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun statusLabel(status: DownloadStatus): String = when (status) {
+    DownloadStatus.QUEUED -> stringResource(R.string.status_queued)
+    DownloadStatus.CONNECTING -> stringResource(R.string.status_connecting)
+    DownloadStatus.DOWNLOADING -> stringResource(R.string.status_downloading)
+    DownloadStatus.PAUSED -> stringResource(R.string.status_paused)
+    DownloadStatus.COMPLETED -> stringResource(R.string.status_completed)
+    DownloadStatus.FAILED -> stringResource(R.string.status_failed)
+    DownloadStatus.CANCELED -> stringResource(R.string.status_canceled)
+}
+
+@Composable
+private fun PartRow(index: Int, total: Int, downloaded: Long, size: Long, done: Boolean) {
+    val fraction = if (size > 0) (downloaded.toFloat() / size).coerceIn(0f, 1f) else 0f
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.part_label, index, total),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(96.dp),
+        )
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier
+                .weight(1f)
+                .height(4.dp),
+            color = if (done) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = "${(fraction * 100).toInt()}%",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(38.dp),
+        )
+    }
+}
+
+private fun hostOf(url: String): String = runCatching {
+    java.net.URI(url).host ?: url
+}.getOrDefault(url)
+
+private fun displayPath(path: String): String = when {
+    path.startsWith("content:") -> "Downloads/Rakhsh"
+    else -> path.substringAfterLast('/')
+}
+
+private fun openDownloaded(context: android.content.Context, entity: DownloadEntity) {
+    val path = entity.localPath ?: return
+    runCatching {
+        val uri = if (path.startsWith("content:")) {
+            android.net.Uri.parse(path)
+        } else {
+            FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.files",
+                File(path),
+            )
+        }
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, entity.mimeType ?: "*/*")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(intent)
+    }
+}

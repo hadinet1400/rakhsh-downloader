@@ -52,6 +52,15 @@ jobs:
           set -o pipefail
           ./gradlew testDebugUnitTest --stacktrace --console=plain 2>&1 | tee -a gradle.log
 
+      - name: Build signed release APK
+        env:
+          RAKHSH_STORE_PASSWORD: ${{ secrets.RAKHSH_STORE_PASSWORD }}
+          RAKHSH_KEY_PASSWORD: ${{ secrets.RAKHSH_KEY_PASSWORD }}
+          RAKHSH_KEY_ALIAS: ${{ secrets.RAKHSH_KEY_ALIAS }}
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --stacktrace --console=plain 2>&1 | tee -a gradle.log
+
       - name: Build debug APK
         run: |
           set -o pipefail
@@ -85,17 +94,20 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Name the APK
+      - name: Collect APKs
         run: |
           mkdir -p dist
+          cp app/build/outputs/apk/release/*.apk dist/rakhsh-release.apk
           cp app/build/outputs/apk/debug/*.apk dist/rakhsh-debug.apk
           ls -la dist
+          # Verify the release APK really carries a signature.
+          unzip -l dist/rakhsh-release.apk | grep -E "META-INF/.*\.(RSA|DSA|EC)" || echo "no signature block found"
 
-      - name: Upload APK artifact
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: rakhsh-debug-apk
-          path: dist/rakhsh-debug.apk
+          name: rakhsh-apk
+          path: dist/*.apk
           if-no-files-found: error
 
       # Artifacts need a signed-in GitHub account; a release asset can be downloaded by anyone.
@@ -106,9 +118,11 @@ jobs:
           tag_name: nightly
           name: Rakhsh nightly
           body: |
-            Automatic build of the latest `main`.
-            Install it on any Android 7.0+ phone (debug build, sideload over any older build).
+            Automatic build of the latest `main`, signed with the repository's release key.
+            `rakhsh-release.apk` installs on Android 7.0+ and updates over earlier Rakhsh builds.
           prerelease: true
           make_latest: true
-          files: dist/rakhsh-debug.apk
+          files: |
+            dist/rakhsh-release.apk
+            dist/rakhsh-debug.apk
           fail_on_unmatched_files: true

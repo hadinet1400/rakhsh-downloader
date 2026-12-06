@@ -1,0 +1,106 @@
+package ir.rakhsh.dl.ui.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import ir.rakhsh.dl.AppContainer
+import ir.rakhsh.dl.data.prefs.AccentColor
+import ir.rakhsh.dl.data.prefs.AppSettings
+import ir.rakhsh.dl.data.prefs.SortOrder
+import ir.rakhsh.dl.data.prefs.ThemeMode
+import ir.rakhsh.dl.data.prefs.UserAgentMode
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class SettingsViewModel(private val container: AppContainer) : ViewModel() {
+
+    val settings: StateFlow<AppSettings> = container.settings.settings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
+
+    val storageLabel: String = container.storage.publicFolderLabel()
+
+    fun setMaxConcurrent(value: Int) = viewModelScope.launch {
+        container.settings.setMaxConcurrent(value)
+    }
+
+    fun setConnections(value: Int) = viewModelScope.launch {
+        container.settings.setConnections(value)
+    }
+
+    fun setRetryAttempts(value: Int) = viewModelScope.launch {
+        container.settings.setRetryAttempts(value)
+    }
+
+    fun setBufferSizeKb(value: Int) = viewModelScope.launch {
+        container.settings.setBufferSizeKb(value)
+    }
+
+    fun setWifiOnly(value: Boolean) = viewModelScope.launch {
+        container.settings.setWifiOnly(value)
+    }
+
+    fun setSpeedLimit(value: Int) = viewModelScope.launch {
+        container.settings.setSpeedLimitKbps(value)
+    }
+
+    fun setSmartSplit(value: Boolean) = viewModelScope.launch {
+        container.settings.setSmartSplit(value)
+    }
+
+    fun setAutoResume(value: Boolean) = viewModelScope.launch {
+        container.settings.setAutoResume(value)
+    }
+
+    fun setUserAgentMode(value: UserAgentMode) = viewModelScope.launch {
+        container.settings.setUserAgentMode(value)
+    }
+
+    fun setCustomUserAgent(value: String) = viewModelScope.launch {
+        container.settings.setCustomUserAgent(value)
+    }
+
+    fun setSortOrder(value: SortOrder) = viewModelScope.launch {
+        container.settings.setSortOrder(value)
+    }
+
+    fun setCompactList(value: Boolean) = viewModelScope.launch {
+        container.settings.setCompactList(value)
+    }
+
+    fun setConfirmDelete(value: Boolean) = viewModelScope.launch {
+        container.settings.setConfirmDelete(value)
+    }
+
+    fun setTheme(value: ThemeMode) = viewModelScope.launch {
+        container.settings.setThemeMode(value)
+    }
+
+    fun setAccent(value: AccentColor) = viewModelScope.launch {
+        container.settings.setAccent(value)
+    }
+
+    fun setDynamicColor(value: Boolean) = viewModelScope.launch {
+        container.settings.setDynamicColor(value)
+    }
+
+    fun setAmoled(value: Boolean) = viewModelScope.launch {
+        container.settings.setAmoled(value)
+    }
+
+    fun setNotify(value: Boolean) = viewModelScope.launch {
+        container.settings.setNotifyProgress(value)
+    }
+
+    fun setVibrate(value: Boolean) = viewModelScope.launch {
+        container.settings.setVibrate(value)
+    }
+
+    fun setSound(value: Boolean) = viewModelScope.launch {
+        container.settings.setSound(value)
+    }
+
+    fun setOpenAfterComplete(value: Boolean) = viewModelScope.launch {
+        container.settings.setOpenAfterComplete(value)
+    }
+}

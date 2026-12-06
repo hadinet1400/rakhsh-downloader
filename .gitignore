@@ -10,7 +10,6 @@ captures/
 *.apk
 *.aab
 *.keystore
-keystore.properties
 outputs/
 uploads/
 .noqte/

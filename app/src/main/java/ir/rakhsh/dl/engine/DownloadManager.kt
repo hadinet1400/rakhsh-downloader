@@ -1,0 +1,390 @@
+package ir.rakhsh.dl.engine
+
+import android.content.Context
+import ir.rakhsh.dl.data.db.DownloadDao
+import ir.rakhsh.dl.data.db.DownloadEntity
+import ir.rakhsh.dl.data.db.DownloadPartEntity
+import ir.rakhsh.dl.data.model.Category
+import ir.rakhsh.dl.data.model.DownloadRequest
+import ir.rakhsh.dl.data.model.DownloadStatus
+import ir.rakhsh.dl.data.model.LiveProgress
+import ir.rakhsh.dl.data.prefs.AppSettings
+import ir.rakhsh.dl.data.prefs.SettingsRepository
+import ir.rakhsh.dl.storage.StorageManager
+import ir.rakhsh.dl.util.NetworkState
+import ir.rakhsh.dl.util.categoryFor
+import ir.rakhsh.dl.util.fileNameFromUrl
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * Owns the queue: which downloads run, which wait, and how their state reaches the database.
+ * The engine only moves bytes; everything about ordering and lifecycle lives here.
+ */
+class DownloadManager(
+    private val context: Context,
+    private val dao: DownloadDao,
+    private val settings: SettingsRepository,
+    private val engine: DownloadEngine,
+    private val storage: StorageManager,
+    private val notifier: Notifier,
+    private val network: NetworkState,
+    private val probe: HttpProbe,
+) {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val jobs = ConcurrentHashMap<Long, Job>()
+    private val latestParts = ConcurrentHashMap<Long, List<DownloadPartEntity>>()
+    private val lastPersist = ConcurrentHashMap<Long, Long>()
+    private val dbMutex = Mutex()
+    private val pumpMutex = Mutex()
+
+    private val _live = MutableStateFlow<Map<Long, LiveProgress>>(emptyMap())
+    val live: StateFlow<Map<Long, LiveProgress>> = _live.asStateFlow()
+
+    /** Live part slices per download, refreshed several times a second for the segmented bars. */
+    private val _parts = MutableStateFlow<Map<Long, List<DownloadPartEntity>>>(emptyMap())
+    val parts: StateFlow<Map<Long, List<DownloadPartEntity>>> = _parts.asStateFlow()
+
+    private val _pausedAll = MutableStateFlow(false)
+    val pausedAll: StateFlow<Boolean> = _pausedAll.asStateFlow()
+
+    fun restore() {
+        scope.launch {
+            dao.requeueStale()
+            val config = settings.settings.first()
+            if (config.autoResume) pump()
+        }
+    }
+
+    /**
+     * Resolves what the link actually is before it becomes a row, so the list shows the real
+     * file name, size and category from the first moment — not "download-1723..." forever.
+     */
+    suspend fun enqueue(request: DownloadRequest): Long {
+        val config = settings.settings.first()
+        val probed = runCatching { probe.probe(request.url, config.userAgent) }.getOrNull()
+
+        val name = request.fileName?.takeIf { it.isNotBlank() }
+            ?: probed?.fileName
+            ?: fileNameFromUrl(request.url)
+            ?: "download-${System.currentTimeMillis()}"
+        val category = request.category.takeUnless { it == Category.OTHER } ?: categoryFor(name)
+
+        val id = dao.insert(
+            DownloadEntity(
+                url = request.url,
+                fileName = name,
+                mimeType = request.mimeType ?: probed?.mimeType,
+                totalBytes = probed?.length ?: -1,
+                etag = probed?.etag,
+                lastModified = probed?.lastModified,
+                supportsRanges = probed?.ranges ?: false,
+                category = category,
+                status = DownloadStatus.QUEUED,
+                priority = request.priority,
+            ),
+        )
+        pump()
+        return id
+    }
+
+    suspend fun resume(id: Long) {
+        val entity = dao.getById(id) ?: return
+        if (entity.status == DownloadStatus.COMPLETED) return
+        dao.updateStatus(id, DownloadStatus.QUEUED)
+        pump()
+    }
+
+    suspend fun pause(id: Long) {
+        // Mark first so the queue never restarts it while the job unwinds.
+        dao.updateStatus(id, DownloadStatus.PAUSED)
+        jobs[id]?.cancelAndJoin()
+        jobs.remove(id)
+        val parts = latestParts[id]
+        withContext(NonCancellable) {
+            if (parts != null) {
+                dbMutex.withLock { dao.insertParts(parts) }
+            }
+            dao.updateStatus(id, DownloadStatus.PAUSED)
+        }
+        _live.update { it - id }
+        _parts.update { it - id }
+        latestParts.remove(id)
+    }
+
+    suspend fun pauseAll() {
+        _pausedAll.value = true
+        jobs.keys.toList().forEach { pause(it) }
+    }
+
+    suspend fun resumeAll() {
+        _pausedAll.value = false
+        dao.requeuePaused()
+        pump()
+    }
+
+    suspend fun cancel(id: Long) {
+        dao.updateStatus(id, DownloadStatus.CANCELED)
+        jobs[id]?.cancelAndJoin()
+        jobs.remove(id)
+        val entity = dao.getById(id)
+        withContext(NonCancellable) {
+            dao.deleteById(id)
+        }
+        _live.update { it - id }
+        _parts.update { it - id }
+        latestParts.remove(id)
+        storage.discard(entity?.localPath)
+    }
+
+    suspend fun delete(id: Long, deleteFile: Boolean): DownloadEntity? {
+        dao.updateStatus(id, DownloadStatus.CANCELED)
+        jobs[id]?.cancelAndJoin()
+        jobs.remove(id)
+        val entity = dao.getById(id)
+        withContext(NonCancellable) {
+            dao.deleteById(id)
+        }
+        _live.update { it - id }
+        _parts.update { it - id }
+        latestParts.remove(id)
+        if (deleteFile) storage.discard(entity?.localPath)
+        return entity
+    }
+
+    /** Re-inserts a row the user just removed, keeping its id so history stays intact. */
+    suspend fun restoreRow(entity: DownloadEntity) {
+        dao.insert(entity)
+        pump()
+    }
+
+    suspend fun deleteAll(deleteFiles: Boolean) {
+        dao.all().forEach { entity ->
+            jobs[entity.id]?.cancelAndJoin()
+            jobs.remove(entity.id)
+            latestParts.remove(entity.id)
+            _live.update { it - entity.id }
+            _parts.update { it - entity.id }
+            if (deleteFiles) storage.discard(entity.localPath)
+        }
+        dao.deleteAll()
+    }
+
+    suspend fun clearCompleted(deleteFiles: Boolean) {
+        val finished = dao.completed()
+        finished.forEach { entity ->
+            jobs[entity.id]?.cancelAndJoin()
+            jobs.remove(entity.id)
+            latestParts.remove(entity.id)
+            _parts.update { it - entity.id }
+            _live.update { it - entity.id }
+            if (deleteFiles) storage.discard(entity.localPath)
+        }
+        dao.deleteCompleted()
+    }
+
+    suspend fun retry(id: Long) {
+        jobs[id]?.cancelAndJoin()
+        jobs.remove(id)
+        dao.clearParts(id)
+        latestParts.remove(id)
+        _parts.update { it - id }
+        dao.updateStatus(id, DownloadStatus.QUEUED, null)
+        pump()
+    }
+
+    suspend fun pump() {
+        pumpMutex.withLock {
+            if (_pausedAll.value) return@withLock
+            val config = settings.settings.first()
+            if (!networkReady(config)) return@withLock
+
+            val pending = dao.pending()
+            var running = jobs.size
+            for (entity in pending) {
+                if (running >= config.maxConcurrent) break
+                if (jobs.containsKey(entity.id)) continue
+                launchJob(entity, config)
+                running++
+            }
+        }
+    }
+
+    fun onNetworkChanged(online: Boolean) {
+        if (!online) return
+        scope.launch {
+            if (settings.settings.first().autoResume) pump()
+        }
+    }
+
+    private fun networkReady(config: AppSettings): Boolean =
+        !config.wifiOnly || network.isUnmetered()
+
+    private fun launchJob(entity: DownloadEntity, config: AppSettings) {
+        _live.update {
+            it + (entity.id to LiveProgress(entity.downloadedBytes, entity.totalBytes, 0, 0, 0))
+        }
+
+        val job = scope.launch(start = CoroutineStart.LAZY) { execute(entity, config) }
+        jobs[entity.id] = job
+        job.invokeOnCompletion {
+            jobs.remove(entity.id)
+            scope.launch { pump() }
+        }
+        job.start()
+
+        DownloadService.ensureRunning(context)
+    }
+
+    private suspend fun execute(entity: DownloadEntity, config: AppSettings) {
+        val saved = dao.parts(entity.id)
+        var settled = false
+
+        val callbacks = object : EngineCallbacks {
+            override fun onStatus(status: DownloadStatus) {
+                if (settled) return
+                scope.launch { runCatching { dao.updateStatus(entity.id, status) } }
+            }
+
+            override fun onMetadata(metadata: EngineMetadata) {
+                scope.launch {
+                    runCatching {
+                        dao.updateMetadata(
+                            id = entity.id,
+                            name = metadata.fileName,
+                            mime = metadata.mimeType,
+                            total = metadata.totalBytes,
+                            etag = metadata.etag,
+                            lastModified = metadata.lastModified,
+                            ranges = metadata.supportsRanges,
+                            path = metadata.location,
+                        )
+                    }
+                }
+            }
+
+            override fun onPlan(parts: List<DownloadPartEntity>) {
+                latestParts[entity.id] = parts
+                _parts.update { it + (entity.id to parts) }
+                scope.launch {
+                    dbMutex.withLock {
+                        runCatching {
+                            withContext(NonCancellable) {
+                                dao.clearParts(entity.id)
+                                dao.insertParts(parts)
+                            }
+                        }
+                    }
+                }
+            }
+
+            override fun onProgress(progress: LiveProgress) {
+                _live.update { it + (entity.id to progress) }
+            }
+
+            override fun onParts(parts: List<DownloadPartEntity>) {
+                latestParts[entity.id] = parts
+                if (settled) return
+                _parts.update { it + (entity.id to parts) }
+
+                // The UI reads the in-memory slices; the database only needs a checkpoint now and then.
+                val now = System.currentTimeMillis()
+                val last = lastPersist[entity.id] ?: 0L
+                if (now - last < PERSIST_INTERVAL_MS) return
+                lastPersist[entity.id] = now
+
+                scope.launch {
+                    dbMutex.withLock {
+                        runCatching {
+                            dao.insertParts(parts)
+                            dao.updateProgressOnly(
+                                id = entity.id,
+                                downloaded = parts.sumOf { it.downloaded },
+                                total = parts.maxOfOrNull { it.end + 1 } ?: entity.totalBytes,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        try {
+            val result = engine.run(
+                entity = entity,
+                savedParts = saved,
+                config = EngineConfig(
+                    connections = config.connectionsPerDownload,
+                    smartSplit = config.smartSplit,
+                    speedLimitBps = config.speedLimitKbps.toLong() * 1024L,
+                    retryAttempts = config.retryAttempts,
+                    bufferSize = config.bufferSizeKb * 1024,
+                    userAgent = config.userAgent,
+                ),
+                callbacks = callbacks,
+            )
+
+            withContext(NonCancellable) {
+                runCatching {
+                    dao.markCompleted(entity.id, result.location, System.currentTimeMillis())
+                    dao.insertParts(result.parts)
+                }
+            }
+            settled = true
+            notifier.notifyCompleted(
+                fileName = entity.fileName,
+                size = result.totalBytes,
+                sound = config.sound,
+                vibrate = config.vibrate,
+                location = result.location,
+                mimeType = entity.mimeType,
+                openFile = config.openAfterComplete,
+            )
+        } catch (cancelled: CancellationException) {
+            val parts = latestParts[entity.id]
+            withContext(NonCancellable) {
+                runCatching {
+                    if (parts != null) dbMutex.withLock { dao.insertParts(parts) }
+                }
+            }
+            throw cancelled
+        } catch (error: Exception) {
+            val parts = latestParts[entity.id]
+            withContext(NonCancellable) {
+                runCatching {
+                    if (parts != null) dbMutex.withLock { dao.insertParts(parts) }
+                    dao.updateStatus(
+                        entity.id,
+                        DownloadStatus.FAILED,
+                        ErrorCodes.from(error),
+                    )
+                }
+            }
+        } finally {
+            _live.update { it - entity.id }
+            _parts.update { it - entity.id }
+            latestParts.remove(entity.id)
+            lastPersist.remove(entity.id)
+        }
+    }
+
+    private companion object {
+        const val PERSIST_INTERVAL_MS = 2_000L
+    }
+}

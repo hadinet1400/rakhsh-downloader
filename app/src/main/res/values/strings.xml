@@ -172,4 +172,22 @@
     <string name="error_range">This server does not support partial downloads</string>
     <string name="error_storage">Could not write the file to storage</string>
     <string name="error_unknown">Something went wrong</string>
+
+    <string name="parts_progress">%1$d of %2$d parts</string>
+    <string name="part_label">Part %1$d/%2$d</string>
+
+    <string name="inspecting">Reading link details…</string>
+    <string name="inspect_hint">Paste a link — Rakhsh fetches its name, size and type.</string>
+    <string name="inspect_no_name">Name detected from the link</string>
+    <string name="inspect_unknown_size">Unknown size</string>
+    <string name="inspect_resumable">Resume supported</string>
+    <string name="inspect_single_stream">Single stream</string>
+
+    <string name="add_start_now">Start right away</string>
+    <string name="add_start_now_desc">Put this first in the queue instead of waiting its turn.</string>
+    <string name="pref_open_after">Open the file when done</string>
+    <string name="pref_open_after_desc">Tapping the finished notification opens the file itself.</string>
+    <string name="action_delete_all">Delete all</string>
+    <string name="delete_all_title">Delete every download?</string>
+    <string name="delete_all_body">This clears the whole list. Choose whether the downloaded files stay on the phone.</string>
 </resources>
