@@ -91,7 +91,7 @@ class HlsDownloader(
     }
 
     private fun fetchText(url: String, userAgent: String?): String =
-        client.newCall(build(url, userAgent)).execute().use { response ->
+        client.newCall(build(url, userAgent).build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             response.body?.string() ?: throw IOException("Empty playlist")
         }
@@ -103,7 +103,7 @@ class HlsDownloader(
         keyMutex: Mutex,
     ): ByteArray {
         val raw = withContext(Dispatchers.IO) {
-            client.newCall(build(segment.url, userAgent)).execute().use { response ->
+            client.newCall(build(segment.url, userAgent).build()).execute().use { response ->
                 if (!response.isSuccessful) {
                     throw IOException("HTTP ${response.code} for segment ${segment.sequence}")
                 }
@@ -116,7 +116,7 @@ class HlsDownloader(
 
         // Keys are shared across segments; fetch each once.
         val keyBytes = keyMutex.withLock { keys[key.uri] } ?: withContext(Dispatchers.IO) {
-            client.newCall(build(key.uri, userAgent)).execute().use { response ->
+            client.newCall(build(key.uri, userAgent).build()).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("Could not fetch the segment key")
                 response.body?.bytes() ?: ByteArray(0)
             }
