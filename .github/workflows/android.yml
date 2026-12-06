@@ -68,6 +68,23 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Belt and braces: keep the log on a public branch so it can be read as raw text.
+      - name: Publish log to ci-logs branch
+        if: always()
+        run: |
+          mkdir -p /tmp/ci-out
+          if [ -f gradle.log ]; then cp gradle.log /tmp/ci-out/gradle.log; else echo "no gradle.log was written" > /tmp/ci-out/gradle.log; fi
+          cd /tmp/ci-out
+          git init -q
+          git checkout -q -b ci-logs
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add gradle.log
+          git commit -q -m "CI log for ${GITHUB_SHA}" || true
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Name the APK
         run: |
           mkdir -p dist
