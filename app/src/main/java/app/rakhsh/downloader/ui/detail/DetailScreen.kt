@@ -226,7 +226,7 @@ fun DetailScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (status) {
                     DownloadStatus.CONNECTING, DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED -> {
-                        Button(onClick = viewModel::pause, modifier = Modifier.weight(1f)) {
+                        Button(onClick = { viewModel.pause() }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Filled.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.action_pause))
@@ -234,7 +234,7 @@ fun DetailScreen(
                     }
 
                     DownloadStatus.PAUSED -> {
-                        Button(onClick = viewModel::resume, modifier = Modifier.weight(1f)) {
+                        Button(onClick = { viewModel.resume() }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.action_resume))
@@ -242,7 +242,7 @@ fun DetailScreen(
                     }
 
                     DownloadStatus.FAILED, DownloadStatus.CANCELED -> {
-                        Button(onClick = viewModel::retry, modifier = Modifier.weight(1f)) {
+                        Button(onClick = { viewModel.retry() }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.action_retry))

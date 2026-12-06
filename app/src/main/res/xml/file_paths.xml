@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
+    <!-- Legacy (pre-Android 10) files land in the public Downloads/Rakhsh folder -->
+    <external-path
+        name="public_downloads"
+        path="Download/Rakhsh/" />
     <external-files-path
         name="rakhsh_downloads"
         path="." />

@@ -117,34 +117,34 @@ fun SettingsScreen(container: AppContainer) {
                         title = stringResource(R.string.pref_wifi_only),
                         description = stringResource(R.string.pref_wifi_only_desc),
                         checked = settings.wifiOnly,
-                        onChange = viewModel::setWifiOnly,
+                        onChange = { viewModel.setWifiOnly(it) },
                     )
                     HorizontalDivider()
                     SwitchRow(
                         title = stringResource(R.string.pref_smart_split),
                         description = stringResource(R.string.pref_smart_split_desc),
                         checked = settings.smartSplit,
-                        onChange = viewModel::setSmartSplit,
+                        onChange = { viewModel.setSmartSplit(it) },
                     )
                 }
             }
 
             item {
                 SettingsCard(title = stringResource(R.string.section_appearance)) {
-                    ThemeRow(selected = settings.themeMode, onSelect = viewModel::setTheme)
+                    ThemeRow(selected = settings.themeMode, onSelect = { viewModel.setTheme(it) })
                     HorizontalDivider()
                     SwitchRow(
                         title = stringResource(R.string.pref_dynamic_color),
                         description = stringResource(R.string.pref_dynamic_color_desc),
                         checked = settings.dynamicColor,
-                        onChange = viewModel::setDynamicColor,
+                        onChange = { viewModel.setDynamicColor(it) },
                     )
                     HorizontalDivider()
                     SwitchRow(
                         title = stringResource(R.string.pref_amoled),
                         description = stringResource(R.string.pref_amoled_desc),
                         checked = settings.amoled,
-                        onChange = viewModel::setAmoled,
+                        onChange = { viewModel.setAmoled(it) },
                     )
                 }
             }
@@ -155,21 +155,21 @@ fun SettingsScreen(container: AppContainer) {
                         title = stringResource(R.string.pref_notify),
                         description = null,
                         checked = settings.notifyProgress,
-                        onChange = viewModel::setNotify,
+                        onChange = { viewModel.setNotify(it) },
                     )
                     HorizontalDivider()
                     SwitchRow(
                         title = stringResource(R.string.pref_vibrate),
                         description = null,
                         checked = settings.vibrate,
-                        onChange = viewModel::setVibrate,
+                        onChange = { viewModel.setVibrate(it) },
                     )
                     HorizontalDivider()
                     SwitchRow(
                         title = stringResource(R.string.pref_sound),
                         description = null,
                         checked = settings.sound,
-                        onChange = viewModel::setSound,
+                        onChange = { viewModel.setSound(it) },
                     )
                 }
             }
