@@ -24,6 +24,9 @@ class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
 
+    /** Application context for small helpers that need it outside a screen. */
+    val context: Context get() = appContext
+
     val database: RakhshDatabase by lazy { RakhshDatabase.build(appContext) }
     val dao: DownloadDao by lazy { database.downloadDao() }
     val settings: SettingsRepository by lazy { SettingsRepository(appContext) }

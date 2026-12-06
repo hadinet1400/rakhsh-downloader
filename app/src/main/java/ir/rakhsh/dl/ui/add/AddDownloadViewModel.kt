@@ -28,10 +28,19 @@ data class LinkInspection(
         get() = !inspecting && errorCode == null && (sizeBytes > 0 || fileName != null)
 }
 
+/** What we know about a link the user just typed. */
+data class LinkCheck(
+    val duplicate: Boolean = false,
+    val existingName: String? = null,
+)
+
 class AddDownloadViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _inspection = MutableStateFlow(LinkInspection())
     val inspection: StateFlow<LinkInspection> = _inspection.asStateFlow()
+
+    private val _duplicate = MutableStateFlow(false)
+    val duplicate: StateFlow<Boolean> = _duplicate.asStateFlow()
 
     private var job: Job? = null
 
@@ -42,11 +51,13 @@ class AddDownloadViewModel(private val container: AppContainer) : ViewModel() {
 
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
             _inspection.value = LinkInspection()
+            _duplicate.value = false
             return
         }
 
         job = viewModelScope.launch {
             _inspection.value = LinkInspection(inspecting = true)
+            _duplicate.value = runCatching { container.dao.countByUrl(url) > 0 }.getOrDefault(false)
             val settings = container.settings.settings.first()
             val result = runCatching { container.probe.probe(url, settings.userAgent) }
             _inspection.value = result.fold(

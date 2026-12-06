@@ -198,4 +198,22 @@
     <string name="preset_turbo">توربو</string>
     <string name="pref_free_space">فضای آزاد</string>
     <string name="unlimited">بدون محدودیت</string>
+    <string name="pref_clipboard">پیشنهاد لینک کپی‌شده</string>
+    <string name="pref_clipboard_desc">وقتی رخش با لینکی در کلیپ‌بورد باز می‌شود، پیشنهاد بده.</string>
+    <string name="reset_settings">بازگردانی تنظیمات به پیش‌فرض</string>
+    <string name="reset_settings_title">تنظیمات بازگردانی شوند؟</string>
+    <string name="reset_settings_body">همهٔ تنظیمات به حالت پیش‌فرض برمی‌گردند. دانلودهایت دست‌نخورده می‌مانند.</string>
+    <string name="reset_settings_confirm">بازگردانی</string>
+
+    <string name="checksum_title">سالم بودن فایل</string>
+    <string name="checksum_hint">هش را با مقداری که سایت اعلام کرده مقایسه کن.</string>
+    <string name="checksum_compute">محاسبه</string>
+    <string name="checksum_again">دوباره</string>
+    <string name="checksum_running">در حال خواندن فایل…</string>
+    <string name="checksum_failed">خواندن فایل ممکن نشد</string>
+
+    <string name="duplicate_warning">این لینک از قبل در فهرستت هست.</string>
+
+    <string name="tile_label">دانلود رخش</string>
+    <string name="tile_queued">به صف اضافه شد</string>
 </resources>

@@ -112,4 +112,12 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setOpenAfterComplete(value: Boolean) = viewModelScope.launch {
         container.settings.setOpenAfterComplete(value)
     }
+
+    fun setClipboard(value: Boolean) = viewModelScope.launch {
+        container.settings.setClipboardPrompt(value)
+    }
+
+    fun resetToDefaults() = viewModelScope.launch {
+        container.settings.resetToDefaults()
+    }
 }

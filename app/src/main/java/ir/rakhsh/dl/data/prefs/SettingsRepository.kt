@@ -60,6 +60,7 @@ data class AppSettings(
     val sound: Boolean = true,
     val openAfterComplete: Boolean = true,
     val notificationAsked: Boolean = false,
+    val clipboardPrompt: Boolean = true,
 ) {
     /** The User-Agent sent to servers; some hosts reject unknown clients outright. */
     val userAgent: String?
@@ -99,6 +100,7 @@ class SettingsRepository(private val context: Context) {
         val SOUND = booleanPreferencesKey("sound")
         val OPEN_AFTER = booleanPreferencesKey("open_after_complete")
         val NOTIF_ASKED = booleanPreferencesKey("notification_asked")
+        val CLIPBOARD = booleanPreferencesKey("clipboard_prompt")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data
@@ -127,6 +129,7 @@ class SettingsRepository(private val context: Context) {
                 sound = p[Keys.SOUND] ?: true,
                 openAfterComplete = p[Keys.OPEN_AFTER] ?: true,
                 notificationAsked = p[Keys.NOTIF_ASKED] ?: false,
+                clipboardPrompt = p[Keys.CLIPBOARD] ?: true,
             )
         }
 
@@ -174,6 +177,11 @@ class SettingsRepository(private val context: Context) {
     suspend fun setOpenAfterComplete(value: Boolean) = edit { it[Keys.OPEN_AFTER] = value }
 
     suspend fun setNotificationAsked(value: Boolean) = edit { it[Keys.NOTIF_ASKED] = value }
+
+    suspend fun setClipboardPrompt(value: Boolean) = edit { it[Keys.CLIPBOARD] = value }
+
+    /** Puts every preference back to its default, keeping the user's downloads untouched. */
+    suspend fun resetToDefaults() = edit { it.clear() }
 
     private suspend fun edit(block: (MutablePreferences) -> Unit) {
         context.dataStore.edit { block(it) }

@@ -198,4 +198,22 @@
     <string name="preset_turbo">Turbo</string>
     <string name="pref_free_space">Free space</string>
     <string name="unlimited">Unlimited</string>
+    <string name="pref_clipboard">Offer copied links</string>
+    <string name="pref_clipboard_desc">When Rakhsh opens with a link in the clipboard, offer it.</string>
+    <string name="reset_settings">Reset settings to defaults</string>
+    <string name="reset_settings_title">Reset settings?</string>
+    <string name="reset_settings_body">Every preference goes back to its default. Your downloads stay untouched.</string>
+    <string name="reset_settings_confirm">Reset</string>
+
+    <string name="checksum_title">File integrity</string>
+    <string name="checksum_hint">Compare the hash with what the site published.</string>
+    <string name="checksum_compute">Compute</string>
+    <string name="checksum_again">Again</string>
+    <string name="checksum_running">Reading the file…</string>
+    <string name="checksum_failed">Could not read the file</string>
+
+    <string name="duplicate_warning">This link is already in your list.</string>
+
+    <string name="tile_label">Rakhsh download</string>
+    <string name="tile_queued">Added to queue</string>
 </resources>

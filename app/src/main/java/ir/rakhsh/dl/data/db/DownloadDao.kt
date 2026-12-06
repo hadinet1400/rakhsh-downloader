@@ -41,6 +41,9 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads")
     suspend fun all(): List<DownloadEntity>
 
+    @Query("SELECT COUNT(*) FROM downloads WHERE url = :url")
+    suspend fun countByUrl(url: String): Int
+
     @Query("DELETE FROM downloads")
     suspend fun deleteAll()
 

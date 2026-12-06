@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,6 +74,7 @@ fun SettingsScreen(container: AppContainer) {
     )
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     var uaDialog by remember { mutableStateOf(false) }
+    var showReset by remember { mutableStateOf(false) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -265,6 +268,13 @@ fun SettingsScreen(container: AppContainer) {
                     )
                     HorizontalDivider()
                     SwitchRow(
+                        title = stringResource(R.string.pref_clipboard),
+                        description = stringResource(R.string.pref_clipboard_desc),
+                        checked = settings.clipboardPrompt,
+                        onChange = { viewModel.setClipboard(it) },
+                    )
+                    HorizontalDivider()
+                    SwitchRow(
                         title = stringResource(R.string.pref_open_after),
                         description = stringResource(R.string.pref_open_after_desc),
                         checked = settings.openAfterComplete,
@@ -319,10 +329,29 @@ fun SettingsScreen(container: AppContainer) {
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
                     )
-                    AboutCard()
+                    AboutCard(onReset = { showReset = true })
                 }
             }
         }
+    }
+
+    if (showReset) {
+        AlertDialog(
+            onDismissRequest = { showReset = false },
+            title = { Text(stringResource(R.string.reset_settings_title)) },
+            text = { Text(stringResource(R.string.reset_settings_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showReset = false
+                    viewModel.resetToDefaults()
+                }) { Text(stringResource(R.string.reset_settings_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReset = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
     }
 
     if (uaDialog) {
@@ -500,6 +529,7 @@ private fun SliderRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> ChoiceRow(
     title: String,
@@ -510,12 +540,22 @@ private fun <T> ChoiceRow(
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Wrapping instead of squeezing: long Persian labels used to collapse into a column.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             options.forEach { (value, label) ->
                 FilterChip(
                     selected = selected == value,
                     onClick = { onSelect(value) },
-                    label = { Text(stringResource(label)) },
+                    label = {
+                        Text(
+                            text = stringResource(label),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    },
                 )
             }
         }
@@ -685,7 +725,7 @@ private fun PlusCard() {
 }
 
 @Composable
-private fun AboutCard() {
+private fun AboutCard(onReset: () -> Unit) {
     val context = LocalContext.current
     val version = remember {
         runCatching {
@@ -727,6 +767,14 @@ private fun AboutCard() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(10.dp))
+            HorizontalDivider()
+            TextButton(onClick = onReset) {
+                Text(
+                    text = stringResource(R.string.reset_settings),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }

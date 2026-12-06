@@ -72,6 +72,7 @@ fun AddDownloadSheet(
         factory = viewModelFactory { initializer { AddDownloadViewModel(container) } },
     )
     val inspection by viewModel.inspection.collectAsStateWithLifecycle()
+    val duplicate by viewModel.duplicate.collectAsStateWithLifecycle()
 
     var url by remember(initialUrl) { mutableStateOf(initialUrl) }
     var name by remember { mutableStateOf("") }
@@ -162,6 +163,22 @@ fun AddDownloadSheet(
 
             Spacer(Modifier.height(10.dp))
             InspectionCard(inspection = inspection)
+
+            if (duplicate) {
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(R.string.duplicate_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+            }
 
             Spacer(Modifier.height(12.dp))
 
