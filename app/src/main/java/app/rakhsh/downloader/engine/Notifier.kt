@@ -56,6 +56,7 @@ class Notifier(private val context: Context) {
         speedBps: Long,
         title: String?,
         paused: Boolean,
+        showProgress: Boolean = true,
     ): Notification {
         val openApp = PendingIntent.getActivity(
             context,
@@ -81,6 +82,8 @@ class Notifier(private val context: Context) {
         val content = buildString {
             if (paused) {
                 append(context.getString(R.string.notif_paused))
+            } else if (!showProgress) {
+                append(context.getString(R.string.status_downloading))
             } else {
                 append(formatSpeed(speedBps))
                 if (totalBytes > 0) {
@@ -111,7 +114,7 @@ class Notifier(private val context: Context) {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .apply {
-                if (!paused && totalBytes > 0) {
+                if (!paused && totalBytes > 0 && showProgress) {
                     setProgress(100, (totalDownloaded * 100 / totalBytes).toInt().coerceIn(0, 100), false)
                 }
                 if (paused) {

@@ -171,13 +171,6 @@ fun SettingsScreen(container: AppContainer) {
                         checked = settings.sound,
                         onChange = viewModel::setSound,
                     )
-                    HorizontalDivider()
-                    SwitchRow(
-                        title = stringResource(R.string.pref_clipboard),
-                        description = stringResource(R.string.pref_clipboard_desc),
-                        checked = settings.clipboardPrompt,
-                        onChange = viewModel::setClipboard,
-                    )
                 }
             }
 

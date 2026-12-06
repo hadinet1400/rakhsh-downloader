@@ -80,8 +80,6 @@
     <string name="pref_notify">Progress notifications</string>
     <string name="pref_vibrate">Vibrate on completion</string>
     <string name="pref_sound">Sound on completion</string>
-    <string name="pref_clipboard">Offer to download copied links</string>
-    <string name="pref_clipboard_desc">When you open Rakhsh with a link in the clipboard.</string>
 
     <string name="category_video">Video</string>
     <string name="category_music">Music</string>

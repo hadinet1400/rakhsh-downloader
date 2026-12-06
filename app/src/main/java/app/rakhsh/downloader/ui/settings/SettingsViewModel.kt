@@ -58,8 +58,4 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setSound(value: Boolean) = viewModelScope.launch {
         container.settings.setSound(value)
     }
-
-    fun setClipboard(value: Boolean) = viewModelScope.launch {
-        container.settings.setClipboardPrompt(value)
-    }
 }

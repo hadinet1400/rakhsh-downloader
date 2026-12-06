@@ -219,29 +219,15 @@ class DownloadEngine(
         ranges: Boolean,
         config: EngineConfig,
         downloadId: Long,
-    ): List<MutablePart> {
-        if (!ranges || total < MIN_CHUNK_BYTES * 2) {
-            return listOf(MutablePart(downloadId, 0, 0, total - 1, 0, false))
+    ): List<MutablePart> =
+        PartPlanner.plan(
+            total = total,
+            connections = config.connections,
+            smartSplit = config.smartSplit,
+            rangesSupported = ranges,
+        ).mapIndexed { index, range ->
+            MutablePart(downloadId, index, range.first, range.last, 0, false)
         }
-
-        val availableChunks = (total / MIN_CHUNK_BYTES).toInt().coerceAtLeast(1)
-        val wanted = if (config.smartSplit) {
-            availableChunks.coerceAtMost(MAX_CHUNKS).coerceAtLeast(config.connections.coerceAtMost(availableChunks))
-        } else {
-            config.connections.coerceAtMost(availableChunks)
-        }.coerceAtLeast(1)
-
-        val chunkSize = ceilDiv(total, wanted.toLong())
-        val parts = ArrayList<MutablePart>(wanted)
-        var start = 0L
-        var index = 0
-        while (start < total) {
-            val end = min(start + chunkSize - 1, total - 1)
-            parts += MutablePart(downloadId, index++, start, end, 0, false)
-            start = end + 1
-        }
-        return parts
-    }
 
     private suspend fun downloadPart(
         entity: DownloadEntity,
@@ -325,8 +311,6 @@ class DownloadEngine(
 
     private fun backoffMs(attempt: Int): Long = (1000L shl (attempt - 1).coerceIn(0, 4)).coerceAtMost(15_000)
 
-    private fun ceilDiv(a: Long, b: Long): Long = (a + b - 1) / b
-
     private class MutablePart(
         private val downloadId: Long,
         val idx: Int,
@@ -349,8 +333,6 @@ class DownloadEngine(
 
     private companion object {
         const val BUFFER_SIZE = 64 * 1024
-        const val MIN_CHUNK_BYTES = 1L * 1024 * 1024
-        const val MAX_CHUNKS = 256
         const val MAX_ATTEMPTS = 4
         const val PROGRESS_INTERVAL_MS = 500L
         const val PERSIST_INTERVAL_MS = 2000L

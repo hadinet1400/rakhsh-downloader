@@ -80,8 +80,6 @@
     <string name="pref_notify">اعلان پیشرفت</string>
     <string name="pref_vibrate">لرزش هنگام پایان</string>
     <string name="pref_sound">صدا هنگام پایان</string>
-    <string name="pref_clipboard">پیشنهاد دانلود لینک کپی‌شده</string>
-    <string name="pref_clipboard_desc">وقتی رخش را با لینکی در کلیپ‌بورد باز می‌کنی.</string>
 
     <string name="category_video">فیلم</string>
     <string name="category_music">آهنگ</string>

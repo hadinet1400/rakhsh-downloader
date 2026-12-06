@@ -26,7 +26,6 @@ data class AppSettings(
     val notifyProgress: Boolean = true,
     val vibrate: Boolean = true,
     val sound: Boolean = true,
-    val clipboardPrompt: Boolean = true,
     val notificationAsked: Boolean = false,
 )
 
@@ -46,7 +45,6 @@ class SettingsRepository(private val context: Context) {
         val NOTIFY = booleanPreferencesKey("notify_progress")
         val VIBRATE = booleanPreferencesKey("vibrate")
         val SOUND = booleanPreferencesKey("sound")
-        val CLIPBOARD = booleanPreferencesKey("clipboard_prompt")
         val NOTIF_ASKED = booleanPreferencesKey("notification_asked")
     }
 
@@ -67,7 +65,6 @@ class SettingsRepository(private val context: Context) {
             notifyProgress = p[Keys.NOTIFY] ?: true,
             vibrate = p[Keys.VIBRATE] ?: true,
             sound = p[Keys.SOUND] ?: true,
-            clipboardPrompt = p[Keys.CLIPBOARD] ?: true,
             notificationAsked = p[Keys.NOTIF_ASKED] ?: false,
         )
     }
@@ -93,8 +90,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setVibrate(value: Boolean) = edit { it[Keys.VIBRATE] = value }
 
     suspend fun setSound(value: Boolean) = edit { it[Keys.SOUND] = value }
-
-    suspend fun setClipboardPrompt(value: Boolean) = edit { it[Keys.CLIPBOARD] = value }
 
     suspend fun setNotificationAsked(value: Boolean) = edit { it[Keys.NOTIF_ASKED] = value }
 
