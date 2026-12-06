@@ -1,6 +1,8 @@
 package ir.rakhsh.dl.ui.downloads
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +45,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,6 +60,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,14 +76,16 @@ import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.prefs.SortOrder
 import ir.rakhsh.dl.ui.components.DownloadRow
 import ir.rakhsh.dl.ui.components.EmptyState
+import ir.rakhsh.dl.util.extractFirstUrl
 import ir.rakhsh.dl.util.formatSpeed
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun DownloadsScreen(
     container: AppContainer,
     onOpenDetail: (Long) -> Unit,
     onAddClick: () -> Unit,
+    onQuickPaste: (String) -> Unit = {},
 ) {
     val viewModel: DownloadsViewModel = viewModel(
         factory = viewModelFactory { initializer { DownloadsViewModel(container) } },
@@ -90,6 +98,8 @@ fun DownloadsScreen(
     var sortOpen by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val clipboard = LocalClipboardManager.current
     val selection = remember { mutableStateListOf<Long>() }
     var selectionMode by remember { mutableStateOf(false) }
     var pendingDeleteFile by remember { mutableStateOf<Long?>(null) }
@@ -305,11 +315,27 @@ fun DownloadsScreen(
         },
         floatingActionButton = {
             if (!selectionMode) {
-                ExtendedFloatingActionButton(
-                    onClick = onAddClick,
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.action_add)) },
-                )
+                Column(horizontalAlignment = Alignment.End) {
+                    // Long-press skips the form entirely: the clipboard link is queued at once.
+                    ExtendedFloatingActionButton(
+                        onClick = onAddClick,
+                        modifier = Modifier.combinedClickable(
+                            onClick = onAddClick,
+                            onLongClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                val clip = clipboard.getText()?.text?.toString()
+                                val link = extractFirstUrl(clip)
+                                if (link != null) {
+                                    onQuickPaste(link)
+                                } else {
+                                    onAddClick()
+                                }
+                            },
+                        ),
+                        icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                        text = { Text(stringResource(R.string.action_add)) },
+                    )
+                }
             }
         },
     ) { padding ->
@@ -318,6 +344,23 @@ fun DownloadsScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
+            if (state.waitingForSchedule) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                ) {
+                    Text(
+                        text = stringResource(R.string.schedule_waiting),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+            }
+
             FilterRow(
                 selected = state.filter,
                 onSelect = viewModel::setFilter,

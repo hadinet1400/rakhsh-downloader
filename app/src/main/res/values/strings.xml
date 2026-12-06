@@ -216,4 +216,15 @@
 
     <string name="tile_label">Rakhsh download</string>
     <string name="tile_queued">Added to queue</string>
+    <string name="section_schedule">Schedule</string>
+    <string name="pref_schedule">Download only in a time window</string>
+    <string name="pref_schedule_desc">Start and stop the queue on a daily schedule.</string>
+    <string name="pref_schedule_start">Start at</string>
+    <string name="pref_schedule_end">Stop at</string>
+    <string name="pref_charge_only">Only while charging</string>
+    <string name="pref_charge_only_desc">Wait for the charger before using bandwidth.</string>
+    <string name="hour_less">One hour earlier</string>
+    <string name="hour_more">One hour later</string>
+    <string name="schedule_waiting">Waiting for the schedule to open</string>
+    <string name="add_start_many">Start %1$d downloads</string>
 </resources>

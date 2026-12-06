@@ -66,6 +66,8 @@ class HttpProbe(private val client: OkHttpClient) {
     private fun request(url: String, userAgent: String?): Request.Builder {
         val builder = Request.Builder().url(url)
         if (userAgent != null) builder.header("User-Agent", userAgent)
+        // Ask for the raw bytes so the reported length matches the bytes we will write.
+        builder.header("Accept-Encoding", "identity")
         return builder
     }
 

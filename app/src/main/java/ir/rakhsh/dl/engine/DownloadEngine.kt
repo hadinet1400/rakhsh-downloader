@@ -255,6 +255,8 @@ class DownloadEngine(
 
             val builder = Request.Builder().url(entity.url)
             config.userAgent?.let { builder.header("User-Agent", it) }
+            // Range offsets refer to the raw bytes; a compressed body would shift every offset.
+            builder.header("Accept-Encoding", "identity")
             if (ranges) {
                 builder.header("Range", "bytes=$position-${part.end}")
                 val validator = entity.etag ?: entity.lastModified

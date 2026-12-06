@@ -18,6 +18,13 @@ import kotlinx.coroutines.launch
 
 enum class DownloadFilter { ALL, ACTIVE, PAUSED, DONE, FAILED }
 
+private data class QueueState(
+    val pausedAll: Boolean,
+    val parts: Map<Long, List<ir.rakhsh.dl.data.db.DownloadPartEntity>>,
+    val settings: ir.rakhsh.dl.data.prefs.AppSettings,
+    val waitingForSchedule: Boolean,
+)
+
 data class DownloadsUiState(
     val items: List<DownloadItem> = emptyList(),
     val filter: DownloadFilter = DownloadFilter.ALL,
@@ -28,6 +35,8 @@ data class DownloadsUiState(
     val compact: Boolean = false,
     val sortOrder: SortOrder = SortOrder.NEWEST,
     val confirmDelete: Boolean = true,
+    val waitingForSchedule: Boolean = false,
+    val queuedCount: Int = 0,
     val loading: Boolean = true,
 )
 
@@ -53,10 +62,15 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
             container.manager.pausedAll,
             container.manager.parts,
             container.settings.settings,
-        ) { paused, liveParts, settings -> Triple(paused, liveParts, settings) },
+            container.manager.waitingForSchedule,
+        ) { paused, liveParts, settings, waiting ->
+            QueueState(paused, liveParts, settings, waiting)
+        },
     ) { rowsAndParts, live, currentFilter, currentQuery, queue ->
         val (rows, storedParts) = rowsAndParts
-        val (pausedAll, liveParts, settings) = queue
+        val pausedAll = queue.pausedAll
+        val liveParts = queue.parts
+        val settings = queue.settings
         val all = rows.map { entity ->
             DownloadItem.from(entity, live[entity.id], liveParts[entity.id] ?: storedParts[entity.id])
         }
@@ -74,6 +88,8 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
             compact = settings.compactList,
             sortOrder = settings.sortOrder,
             confirmDelete = settings.confirmDelete,
+            waitingForSchedule = queue.waitingForSchedule,
+            queuedCount = all.count { it.status == DownloadStatus.QUEUED },
             loading = false,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DownloadsUiState())

@@ -12,8 +12,11 @@ import ir.rakhsh.dl.data.prefs.AppSettings
 import ir.rakhsh.dl.data.prefs.SettingsRepository
 import ir.rakhsh.dl.storage.StorageManager
 import ir.rakhsh.dl.util.NetworkState
+import ir.rakhsh.dl.util.PowerState
+import ir.rakhsh.dl.util.SchedulePolicy
 import ir.rakhsh.dl.util.categoryFor
 import ir.rakhsh.dl.util.fileNameFromUrl
+import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +26,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +51,7 @@ class DownloadManager(
     private val notifier: Notifier,
     private val network: NetworkState,
     private val probe: HttpProbe,
+    private val power: PowerState = PowerState(context),
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -54,6 +60,7 @@ class DownloadManager(
     private val lastPersist = ConcurrentHashMap<Long, Long>()
     private val dbMutex = Mutex()
     private val pumpMutex = Mutex()
+    private var scheduleTicker: Job? = null
 
     private val _live = MutableStateFlow<Map<Long, LiveProgress>>(emptyMap())
     val live: StateFlow<Map<Long, LiveProgress>> = _live.asStateFlow()
@@ -65,11 +72,37 @@ class DownloadManager(
     private val _pausedAll = MutableStateFlow(false)
     val pausedAll: StateFlow<Boolean> = _pausedAll.asStateFlow()
 
+    /** True when a schedule window is currently blocking the queue. */
+    private val _waitingForSchedule = MutableStateFlow(false)
+    val waitingForSchedule: StateFlow<Boolean> = _waitingForSchedule.asStateFlow()
+
     fun restore() {
         scope.launch {
             dao.requeueStale()
             val config = settings.settings.first()
             if (config.autoResume) pump()
+        }
+        startScheduleTicker()
+    }
+
+    /**
+     * A minute is fine-grained enough for an hourly window and cheap enough to leave running.
+     * Outside the window active jobs are paused, so the phone stops using data until it opens.
+     */
+    private fun startScheduleTicker() {
+        if (scheduleTicker?.isActive == true) return
+        scheduleTicker = scope.launch {
+            while (isActive) {
+                delay(SCHEDULE_TICK_MS)
+                val config = settings.settings.first()
+                if (!config.scheduleEnabled) continue
+
+                if (scheduleReady(config)) {
+                    pump()
+                } else if (jobs.isNotEmpty()) {
+                    pauseAll()
+                }
+            }
         }
     }
 
@@ -214,6 +247,10 @@ class DownloadManager(
         pumpMutex.withLock {
             if (_pausedAll.value) return@withLock
             val config = settings.settings.first()
+
+            val allowed = scheduleReady(config)
+            _waitingForSchedule.value = !allowed
+            if (!allowed) return@withLock
             if (!networkReady(config)) return@withLock
 
             val pending = dao.pending()
@@ -236,6 +273,18 @@ class DownloadManager(
 
     private fun networkReady(config: AppSettings): Boolean =
         !config.wifiOnly || network.isUnmetered()
+
+    /** The queue only moves inside the allowed window and, if asked, while charging. */
+    private fun scheduleReady(config: AppSettings): Boolean {
+        if (!config.scheduleEnabled) return true
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val inWindow = SchedulePolicy.isWithinWindow(
+            startHour = config.scheduleStartHour,
+            endHour = config.scheduleEndHour,
+            hour = hour,
+        )
+        return inWindow && (!config.chargeOnly || power.isCharging())
+    }
 
     private fun launchJob(entity: DownloadEntity, config: AppSettings) {
         _live.update {
@@ -386,5 +435,6 @@ class DownloadManager(
 
     private companion object {
         const val PERSIST_INTERVAL_MS = 2_000L
+        const val SCHEDULE_TICK_MS = 60_000L
     }
 }

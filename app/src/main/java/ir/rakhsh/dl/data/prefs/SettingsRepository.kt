@@ -61,6 +61,10 @@ data class AppSettings(
     val openAfterComplete: Boolean = true,
     val notificationAsked: Boolean = false,
     val clipboardPrompt: Boolean = true,
+    val scheduleEnabled: Boolean = false,
+    val scheduleStartHour: Int = 1,
+    val scheduleEndHour: Int = 7,
+    val chargeOnly: Boolean = false,
 ) {
     /** The User-Agent sent to servers; some hosts reject unknown clients outright. */
     val userAgent: String?
@@ -101,6 +105,10 @@ class SettingsRepository(private val context: Context) {
         val OPEN_AFTER = booleanPreferencesKey("open_after_complete")
         val NOTIF_ASKED = booleanPreferencesKey("notification_asked")
         val CLIPBOARD = booleanPreferencesKey("clipboard_prompt")
+        val SCHEDULE = booleanPreferencesKey("schedule_enabled")
+        val SCHEDULE_START = intPreferencesKey("schedule_start_hour")
+        val SCHEDULE_END = intPreferencesKey("schedule_end_hour")
+        val CHARGE_ONLY = booleanPreferencesKey("charge_only")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data
@@ -130,6 +138,10 @@ class SettingsRepository(private val context: Context) {
                 openAfterComplete = p[Keys.OPEN_AFTER] ?: true,
                 notificationAsked = p[Keys.NOTIF_ASKED] ?: false,
                 clipboardPrompt = p[Keys.CLIPBOARD] ?: true,
+                scheduleEnabled = p[Keys.SCHEDULE] ?: false,
+                scheduleStartHour = p[Keys.SCHEDULE_START] ?: 1,
+                scheduleEndHour = p[Keys.SCHEDULE_END] ?: 7,
+                chargeOnly = p[Keys.CHARGE_ONLY] ?: false,
             )
         }
 
@@ -179,6 +191,16 @@ class SettingsRepository(private val context: Context) {
     suspend fun setNotificationAsked(value: Boolean) = edit { it[Keys.NOTIF_ASKED] = value }
 
     suspend fun setClipboardPrompt(value: Boolean) = edit { it[Keys.CLIPBOARD] = value }
+
+    suspend fun setScheduleEnabled(value: Boolean) = edit { it[Keys.SCHEDULE] = value }
+
+    suspend fun setScheduleStartHour(value: Int) =
+        edit { it[Keys.SCHEDULE_START] = value.coerceIn(0, 23) }
+
+    suspend fun setScheduleEndHour(value: Int) =
+        edit { it[Keys.SCHEDULE_END] = value.coerceIn(0, 23) }
+
+    suspend fun setChargeOnly(value: Boolean) = edit { it[Keys.CHARGE_ONLY] = value }
 
     /** Puts every preference back to its default, keeping the user's downloads untouched. */
     suspend fun resetToDefaults() = edit { it.clear() }

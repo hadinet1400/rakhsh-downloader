@@ -22,10 +22,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import ir.rakhsh.dl.data.model.DownloadRequest
+import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
@@ -55,6 +58,7 @@ private object Routes {
 fun RakhshNavHost(container: AppContainer) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
+    val scope = rememberCoroutineScope()
     val currentRoute = backStackEntry?.destination?.route
 
     val inbox by container.shareInbox.collectAsStateWithLifecycle()
@@ -135,6 +139,13 @@ fun RakhshNavHost(container: AppContainer) {
                     onAddClick = {
                         pendingUrl = ""
                         showAddSheet = true
+                    },
+                    onQuickPaste = { link ->
+                        scope.launch {
+                            container.manager.enqueue(
+                                DownloadRequest(url = link, priority = 1),
+                            )
+                        }
                     },
                 )
             }

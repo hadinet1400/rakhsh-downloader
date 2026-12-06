@@ -7,6 +7,7 @@ import ir.rakhsh.dl.data.model.Category
 import ir.rakhsh.dl.data.model.DownloadRequest
 import ir.rakhsh.dl.engine.ErrorCodes
 import ir.rakhsh.dl.util.categoryFor
+import ir.rakhsh.dl.util.extractLinks
 import ir.rakhsh.dl.util.fileNameFromUrl
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,17 +82,34 @@ class AddDownloadViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun submit(url: String, name: String?, category: Category, priority: Boolean) {
-        val trimmed = url.trim()
+    /**
+     * Queues every link in the field. A single link keeps the name and category the user
+     * picked; extra links get their own name and category detected from the URL.
+     */
+    fun submit(raw: String, name: String?, category: Category, priority: Boolean): Int {
+        val links = extractLinks(raw)
+        if (links.isEmpty()) return 0
+
         viewModelScope.launch {
-            container.manager.enqueue(
-                DownloadRequest(
-                    url = trimmed,
-                    fileName = name?.trim()?.takeIf { it.isNotEmpty() },
-                    category = category,
-                    priority = if (priority) 1 else 0,
-                ),
-            )
+            links.forEachIndexed { index, link ->
+                val isFirst = index == 0
+                container.manager.enqueue(
+                    DownloadRequest(
+                        url = link,
+                        fileName = if (isFirst) name?.trim()?.takeIf { it.isNotEmpty() } else null,
+                        category = if (isFirst) category else Category.OTHER,
+                        priority = if (priority && isFirst) 1 else 0,
+                    ),
+                )
+            }
+        }
+        return links.size
+    }
+
+    /** Queues the clipboard contents directly, used by the long-press shortcut. */
+    fun submitQuick(link: String) {
+        viewModelScope.launch {
+            container.manager.enqueue(DownloadRequest(url = link, priority = 1))
         }
     }
 

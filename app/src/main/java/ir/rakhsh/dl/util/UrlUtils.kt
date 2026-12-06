@@ -11,6 +11,15 @@ fun extractFirstUrl(text: String?): String? {
     return match.trimEnd('.', ',', ')', ']', '"', '\'')
 }
 
+/** Every http(s) link in the text, de-duplicated and in order. */
+fun extractLinks(text: String?): List<String> {
+    if (text.isNullOrBlank()) return emptyList()
+    return URL_REGEX.findAll(text)
+        .map { it.value.trimEnd('.', ',', ')', ']', '"', '\'') }
+        .distinct()
+        .toList()
+}
+
 fun fileNameFromUrl(url: String): String? {
     val withoutQuery = url.substringBefore('#').substringBefore('?')
     val raw = withoutQuery.trimEnd('/').substringAfterLast('/')

@@ -117,6 +117,24 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         container.settings.setClipboardPrompt(value)
     }
 
+    fun setScheduleEnabled(value: Boolean) = viewModelScope.launch {
+        container.settings.setScheduleEnabled(value)
+        if (value) container.manager.pump() else container.manager.resumeAll()
+    }
+
+    fun setScheduleStart(value: Int) = viewModelScope.launch {
+        container.settings.setScheduleStartHour(value)
+    }
+
+    fun setScheduleEnd(value: Int) = viewModelScope.launch {
+        container.settings.setScheduleEndHour(value)
+    }
+
+    fun setChargeOnly(value: Boolean) = viewModelScope.launch {
+        container.settings.setChargeOnly(value)
+        container.manager.pump()
+    }
+
     fun resetToDefaults() = viewModelScope.launch {
         container.settings.resetToDefaults()
     }

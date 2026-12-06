@@ -216,4 +216,15 @@
 
     <string name="tile_label">دانلود رخش</string>
     <string name="tile_queued">به صف اضافه شد</string>
+    <string name="section_schedule">زمان‌بندی</string>
+    <string name="pref_schedule">فقط در بازهٔ زمانی دانلود کن</string>
+    <string name="pref_schedule_desc">صف هر روز در ساعت مشخص شروع و متوقف شود.</string>
+    <string name="pref_schedule_start">شروع از</string>
+    <string name="pref_schedule_end">توقف در</string>
+    <string name="pref_charge_only">فقط در حال شارژ</string>
+    <string name="pref_charge_only_desc">تا اتصال شارژر، از اینترنت استفاده نشود.</string>
+    <string name="hour_less">یک ساعت زودتر</string>
+    <string name="hour_more">یک ساعت دیرتر</string>
+    <string name="schedule_waiting">در انتظار باز شدن بازهٔ زمانی</string>
+    <string name="add_start_many">شروع %1$d دانلود</string>
 </resources>

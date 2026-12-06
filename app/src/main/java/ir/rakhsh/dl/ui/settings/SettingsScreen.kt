@@ -20,7 +20,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
@@ -51,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -284,6 +287,38 @@ fun SettingsScreen(container: AppContainer) {
             }
 
             item {
+                SettingsCard(title = stringResource(R.string.section_schedule)) {
+                    SwitchRow(
+                        title = stringResource(R.string.pref_schedule),
+                        description = stringResource(R.string.pref_schedule_desc),
+                        checked = settings.scheduleEnabled,
+                        onChange = { viewModel.setScheduleEnabled(it) },
+                    )
+                    if (settings.scheduleEnabled) {
+                        HorizontalDivider()
+                        HourRow(
+                            title = stringResource(R.string.pref_schedule_start),
+                            hour = settings.scheduleStartHour,
+                            onChange = { viewModel.setScheduleStart(it) },
+                        )
+                        HorizontalDivider()
+                        HourRow(
+                            title = stringResource(R.string.pref_schedule_end),
+                            hour = settings.scheduleEndHour,
+                            onChange = { viewModel.setScheduleEnd(it) },
+                        )
+                        HorizontalDivider()
+                        SwitchRow(
+                            title = stringResource(R.string.pref_charge_only),
+                            description = stringResource(R.string.pref_charge_only_desc),
+                            checked = settings.chargeOnly,
+                            onChange = { viewModel.setChargeOnly(it) },
+                        )
+                    }
+                }
+            }
+
+            item {
                 SettingsCard(title = stringResource(R.string.section_network)) {
                     ChoiceRow(
                         title = stringResource(R.string.pref_user_agent),
@@ -486,6 +521,42 @@ private fun SwitchRow(
         }
         Switch(checked = checked, onCheckedChange = onChange)
     }
+}
+
+/** A 24-hour picker that reads naturally right-to-left, with quick jumps by the hour. */
+@Composable
+private fun HourRow(title: String, hour: Int, onChange: (Int) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = { onChange((hour + 23) % 24) }) {
+            Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.hour_less))
+        }
+        Text(
+            text = formatHour(hour),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.width(64.dp),
+            textAlign = TextAlign.Center,
+        )
+        IconButton(onClick = { onChange((hour + 1) % 24) }) {
+            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.hour_more))
+        }
+    }
+}
+
+private fun formatHour(hour: Int): String {
+    val safe = hour.coerceIn(0, 23)
+    return "%02d:00".format(safe)
 }
 
 @Composable

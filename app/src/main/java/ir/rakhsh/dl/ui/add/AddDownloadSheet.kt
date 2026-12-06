@@ -55,6 +55,7 @@ import ir.rakhsh.dl.AppContainer
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.model.Category
 import ir.rakhsh.dl.ui.components.errorLabel
+import ir.rakhsh.dl.util.extractLinks
 import ir.rakhsh.dl.util.formatBytes
 import kotlinx.coroutines.delay
 
@@ -244,26 +245,34 @@ fun AddDownloadSheet(
 
             Spacer(Modifier.height(24.dp))
 
+            val linkCount = remember(url) { extractLinks(url).size }
+
             Button(
                 onClick = {
-                    if (url.trim().startsWith("http://") || url.trim().startsWith("https://")) {
-                        viewModel.submit(
-                            url = url,
-                            name = name,
-                            category = category,
-                            priority = startNow,
-                        )
-                        onDismiss()
-                    } else {
+                    if (linkCount == 0) {
                         invalid = true
+                        return@Button
                     }
+                    viewModel.submit(
+                        raw = url,
+                        name = name,
+                        category = category,
+                        priority = startNow,
+                    )
+                    onDismiss()
                 },
-                enabled = url.isNotBlank(),
+                enabled = linkCount > 0,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
             ) {
-                Text(stringResource(R.string.add_start))
+                Text(
+                    text = if (linkCount > 1) {
+                        stringResource(R.string.add_start_many, linkCount)
+                    } else {
+                        stringResource(R.string.add_start)
+                    },
+                )
             }
         }
     }
