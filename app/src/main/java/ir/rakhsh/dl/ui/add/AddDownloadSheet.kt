@@ -93,7 +93,7 @@ fun AddDownloadSheet(
 
     // Fill fields from the server answer unless the user already typed their own value.
     LaunchedEffect(inspection) {
-        if (!inspection.hasResult) return
+        if (!inspection.hasResult) return@LaunchedEffect
         if (!nameEdited) {
             inspection.fileName?.let { name = it }
         }

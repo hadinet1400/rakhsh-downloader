@@ -130,7 +130,6 @@ class Notifier(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    @SuppressLint("MissingPermission")
     fun notifyCompleted(
         fileName: String,
         size: Long,
