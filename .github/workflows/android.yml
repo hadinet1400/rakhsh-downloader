@@ -11,6 +11,9 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -45,14 +48,50 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest --stacktrace --console=plain 2>&1 | tee -a gradle.log
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace --console=plain 2>&1 | tee -a gradle.log
 
-      - name: Upload APK
+      # Public job summary: full logs are private, so surface the real error here.
+      - name: Publish build log
+        if: always()
+        run: |
+          {
+            echo "### Gradle log (tail)"
+            echo '```'
+            if [ -f gradle.log ]; then tail -c 60000 gradle.log; else echo "no gradle.log"; fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Name the APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/*.apk dist/rakhsh-debug.apk
+          ls -la dist
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: rakhsh-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: dist/rakhsh-debug.apk
           if-no-files-found: error
+
+      # Artifacts need a signed-in GitHub account; a release asset can be downloaded by anyone.
+      - name: Publish to the nightly release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nightly
+          name: Rakhsh nightly
+          body: |
+            Automatic build of the latest `main`.
+            Install it on any Android 7.0+ phone (debug build, sideload over any older build).
+          prerelease: true
+          make_latest: true
+          files: dist/rakhsh-debug.apk
+          fail_on_unmatched_files: true
