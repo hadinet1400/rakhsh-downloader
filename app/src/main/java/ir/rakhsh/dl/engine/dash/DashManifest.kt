@@ -46,7 +46,7 @@ object DashManifest {
                 qName: String?,
                 attributes: org.xml.sax.Attributes,
             ) {
-                val name = (localName ?: qName).orEmpty().substringAfter(':')
+                val name = elementName(localName, qName)
                 when (name) {
                     "BaseURL" -> pendingText = StringBuilder()
 
@@ -94,7 +94,7 @@ object DashManifest {
             }
 
             override fun endElement(uri: String?, localName: String?, qName: String?) {
-                val name = (localName ?: qName).orEmpty().substringAfter(':')
+                val name = elementName(localName, qName)
                 when (name) {
                     "BaseURL" -> {
                         val value = pendingText?.toString()?.trim().orEmpty()
