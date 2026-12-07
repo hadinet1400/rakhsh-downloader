@@ -81,7 +81,7 @@ object DashManifest {
                     }
 
                     "SegmentTemplate" -> current?.let { representation ->
-                        // Attributes may appear on any template element; the last non-null wins.
+                        // Manifests in the wild put the useful template last; the latest wins.
                         parser.getAttributeValue(null, "media")?.let { representation.media = it }
                         parser.getAttributeValue(null, "startNumber")?.toIntOrNull()
                             ?.let { representation.startNumber = it }
@@ -166,15 +166,22 @@ object DashManifest {
                 val count = timeline.sumOf { it.third + 1 }.takeIf { it > 0 } ?: 1
                 return (0 until count).map { index ->
                     val number = startNumber + index
+                    // DASH placeholders are literal text, not Kotlin templates.
                     val url = template
-                        .replace("$Number$", number.toString())
-                        .replace("$Number%05d$", "%05d".format(number))
-                        .replace("$RepresentationID$", id.orEmpty())
+                        .replace(NUMBER, number.toString())
+                        .replace(NUMBER_PADDED, "%05d".format(number))
+                        .replace(REPRESENTATION_ID, id.orEmpty())
                     DashSegment(resolve(baseUrl, url), index)
                 }
             }
 
             return listOf(DashSegment(baseUrl, 0))
+        }
+
+        private companion object {
+            const val NUMBER = "\u0024Number\u0024"
+            const val NUMBER_PADDED = "\u0024Number%05d\u0024"
+            const val REPRESENTATION_ID = "\u0024RepresentationID\u0024"
         }
 
         private fun parseRange(range: String): Pair<Long, Long> {
