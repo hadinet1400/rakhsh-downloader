@@ -182,7 +182,7 @@ fun BrowserScreen(
             }
             val list = data.clipData
             when {
-                list != null -> Array(list.count) { list.getItemAt(it).uri }
+                list != null -> Array(list.itemCount) { list.getItemAt(it).uri }
                 data.data != null -> arrayOf(data.data!!)
                 else -> null
             }
@@ -433,11 +433,11 @@ fun BrowserScreen(
 
         // Long-press on a link or image: our own menu instead of the WebView default.
         webView.setOnLongClickListener { view ->
-            val result = view.hitTestResult
-            val url = when (result.type) {
+            val result = (view as? WebView)?.hitTestResult
+            val url = when (result?.type) {
                 WebView.HitTestResult.SRC_ANCHOR_TYPE,
                 WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE,
-                WebView.HitTestResult.SRC_IMAGE_TYPE,
+                WebView.HitTestResult.IMAGE_TYPE,
                 -> result.extra
                 else -> null
             }

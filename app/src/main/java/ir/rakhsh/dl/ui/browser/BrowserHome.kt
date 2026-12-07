@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +22,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowOutward
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Close
@@ -58,6 +60,7 @@ import ir.rakhsh.dl.R
  * The start page. A browser tab that opens blank is dead weight in a download manager, so
  * this one offers search, saved sites and the last pages the user visited.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BrowserHome(
     store: BrowserStore,
@@ -91,9 +94,9 @@ fun BrowserHome(
 
         Spacer(Modifier.height(14.dp))
 
-        Row(
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             SearchEngine.entries.forEach { candidate ->
                 FilterChip(
@@ -279,7 +282,7 @@ private fun SearchHero(
                 )
                 IconButton(onClick = onPaste) {
                     Icon(
-                        Icons.Filled.ArrowOutward,
+                        Icons.Filled.ContentPaste,
                         contentDescription = stringResource(R.string.browser_home_paste),
                         tint = Color(0xFF5B5B66),
                     )
