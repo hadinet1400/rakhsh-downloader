@@ -385,6 +385,7 @@
     <string name="pref_hide_names_desc">در اعلان‌ها به‌جای نام فایل، فقط «رخش» نشان داده شود.</string>
     <string name="notif_complete_generic">یک فایل دانلود شد</string>
     <string name="browser_menu_incognito">مرور ناشناس (بدون تاریخچه)</string>
+    <string name="hero_waiting">در انتظار زمان‌بندی</string>
     <string name="hero_title_active">در حال دانلود</string>
     <string name="hero_title_idle">آماده</string>
     <string name="hero_paused">همه متوقف شده</string>

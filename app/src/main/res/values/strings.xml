@@ -385,6 +385,7 @@
     <string name="pref_hide_names_desc">Show only "Rakhsh" instead of the file name in notifications.</string>
     <string name="notif_complete_generic">A download finished</string>
     <string name="browser_menu_incognito">Incognito (no history)</string>
+    <string name="hero_waiting">Waiting for schedule</string>
     <string name="hero_title_active">Downloading</string>
     <string name="hero_title_idle">Ready</string>
     <string name="hero_paused">Everything paused</string>
