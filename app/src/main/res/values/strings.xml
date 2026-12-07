@@ -288,4 +288,53 @@
     <string name="hero_queued">queued</string>
     <string name="hero_active_count">%1$d file(s) moving</string>
     <string name="hero_completed_count">%1$d finished so far</string>
+
+    <!-- Browser -->
+    <string name="browser_menu_home">Start page</string>
+    <string name="browser_menu_download">Download this page\'s link</string>
+    <string name="browser_menu_bookmark_add">Add bookmark</string>
+    <string name="browser_menu_bookmark_remove">Remove bookmark</string>
+    <string name="browser_menu_find">Find on page</string>
+    <string name="browser_menu_copy">Copy address</string>
+    <string name="browser_menu_share">Share page</string>
+    <string name="browser_menu_external">Open in another browser</string>
+    <string name="browser_menu_desktop">Desktop site</string>
+    <string name="browser_menu_no_images">Block images</string>
+    <string name="browser_menu_text_size">Text size: %1$d%%</string>
+    <string name="browser_find_hint">Text on this page</string>
+    <string name="browser_detected">%1$d file(s) found</string>
+    <string name="browser_detected_title">Files found on this page</string>
+    <string name="browser_detected_body">Rakhsh notices %1$d downloadable address(es) while you browse.</string>
+    <string name="browser_download_all">Download all</string>
+    <string name="browser_sheet_download">Download with Rakhsh</string>
+    <string name="browser_sheet_open">Open here</string>
+    <string name="browser_sheet_copy">Copy link</string>
+    <string name="browser_sheet_share">Share link</string>
+    <string name="browser_sheet_external">Open in another browser</string>
+    <string name="browser_error_title">This page did not load</string>
+    <string name="browser_open_external">Open outside</string>
+    <string name="browser_home_title">Rakhsh browser</string>
+    <string name="browser_home_subtitle">Search, then tap any file to download it</string>
+    <string name="browser_home_paste">Open link from clipboard</string>
+    <string name="browser_home_bookmarks">Bookmarks</string>
+    <string name="browser_home_recent">Recently visited</string>
+    <string name="browser_home_clear">Clear</string>
+    <string name="browser_home_empty">No pages yet. The sites you open will show up here.</string>
+    <string name="browser_home_forget">Remove from history</string>
+    <string name="browser_home_tip">While a page is open, Rakhsh quietly collects its video, audio and file links — tap the download badge in the corner to grab them.</string>
+
+    <string name="kind_video">Video</string>
+    <string name="kind_hls">HLS stream</string>
+    <string name="kind_dash">DASH stream</string>
+    <string name="kind_audio">Audio</string>
+    <string name="kind_image">Image</string>
+    <string name="kind_archive">Archive</string>
+    <string name="kind_app">App package</string>
+    <string name="kind_document">Document</string>
+    <string name="kind_other">File</string>
+
+    <string name="engine_google">Google</string>
+    <string name="engine_bing">Bing</string>
+    <string name="engine_duckduckgo">DuckDuckGo</string>
+    <string name="engine_wikipedia">Wikipedia</string>
 </resources>

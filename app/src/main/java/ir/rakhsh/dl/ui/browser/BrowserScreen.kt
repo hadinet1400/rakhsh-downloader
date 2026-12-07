@@ -1,15 +1,26 @@
 package ir.rakhsh.dl.ui.browser
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.view.View
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.DownloadListener
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,45 +30,85 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.FindInPage
+import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import ir.rakhsh.dl.R
 
@@ -71,8 +122,9 @@ data class CapturedLink(
 )
 
 /**
- * A deliberately small browser. Its job is not to replace Chrome; it is to stand between the
- * user and a link so a download can be handed to the engine without retyping anything.
+ * The in-app browser. It is not meant to replace Chrome: it stands between the user and a
+ * page so any file — a plain link, a video stream, an attachment — lands in the download
+ * engine with the right name instead of opening as a page.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
@@ -82,13 +134,63 @@ fun BrowserScreen(
     onCapture: (CapturedLink) -> Unit,
 ) {
     val context = LocalContext.current
+    val store = remember { BrowserStore(context) }
+    val clipboard = LocalClipboardManager.current
 
     var address by remember { mutableStateOf(initialUrl) }
-    var currentUrl by remember { mutableStateOf(initialUrl) }
-    var progress by remember { mutableIntStateOf(0) }
+    var addressFocused by remember { mutableStateOf(false) }
+    var currentUrl by remember { mutableStateOf("") }
     var pageTitle by remember { mutableStateOf("") }
+    var progress by remember { mutableIntStateOf(0) }
     var canGoBack by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+
+    var desktopMode by remember { mutableStateOf(false) }
+    var blockImages by remember { mutableStateOf(false) }
+    var textZoom by remember { mutableIntStateOf(100) }
+
+    val detected = remember { mutableStateListOf<DetectedLink>() }
+    var showMedia by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var linkMenu by remember { mutableStateOf<String?>(null) }
+
+    var findOpen by remember { mutableStateOf(false) }
+    var findQuery by remember { mutableStateOf("") }
+    var findActive by remember { mutableIntStateOf(0) }
+    var findTotal by remember { mutableIntStateOf(0) }
+
+    var fullscreenView by remember { mutableStateOf<View?>(null) }
+    var fullscreenCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+
+    var fileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+    var popupUrl by remember { mutableStateOf<String?>(null) }
+    var homeVersion by remember { mutableIntStateOf(0) }
+    var engine by remember { mutableStateOf(store.engine) }
+
+    val fileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val callback = fileCallback ?: return@rememberLauncherForActivityResult
+        fileCallback = null
+        val uris = if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val data = result.data
+            if (data == null) {
+                callback.onReceiveValue(null)
+                return@rememberLauncherForActivityResult
+            }
+            val list = data.clipData
+            when {
+                list != null -> Array(list.count) { list.getItemAt(it).uri }
+                data.data != null -> arrayOf(data.data!!)
+                else -> null
+            }
+        } else {
+            null
+        }
+        callback.onReceiveValue(uris)
+    }
 
     val webView = remember {
         WebView(context).apply {
@@ -99,14 +201,35 @@ fun BrowserScreen(
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
+                databaseEnabled = true
                 loadWithOverviewMode = true
                 useWideViewPort = true
-                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                 mediaPlaybackRequiresUserGesture = true
                 builtInZoomControls = true
                 displayZoomControls = false
+                setSupportMultipleWindows(true)
+                javaScriptCanOpenWindowsAutomatically = true
+                setGeolocationEnabled(false)
+                allowFileAccess = false
+                allowContentAccess = true
             }
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        }
+    }
+
+    /** Disposable sink so window.open / target=_blank has somewhere to land. */
+    val popupView = remember {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    popupUrl = request.url.toString()
+                    return true
+                }
+            }
         }
     }
 
@@ -114,18 +237,77 @@ fun BrowserScreen(
     val captureRef = remember { mutableStateOf(onCapture) }
     captureRef.value = onCapture
 
+    val openExternal: (String) -> Unit = remember(context) { { url -> openExternally(context, url) } }
+
+    fun go(target: String) {
+        loadError = null
+        currentUrl = target
+        address = target
+        webView.loadUrl(target)
+    }
+
+    fun goHome() {
+        webView.stopLoading()
+        webView.loadUrl("about:blank")
+        currentUrl = ""
+        address = ""
+        pageTitle = ""
+        progress = 0
+        loading = false
+        loadError = null
+        detected.clear()
+        homeVersion++
+    }
+
+    // A link tapped inside a popup (or opened by the page itself) takes over this tab.
+    LaunchedEffect(popupUrl) {
+        val target = popupUrl ?: return@LaunchedEffect
+        popupUrl = null
+        if (looksLikeFile(target)) {
+            captureRef.value(CapturedLink(target, webView.settings.userAgentString, null, -1, null))
+        } else {
+            go(target)
+        }
+    }
+
     remember(webView) {
         webView.webViewClient = object : WebViewClient() {
+
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                currentUrl = url.orEmpty()
-                address = url.orEmpty()
+                val value = url.orEmpty()
+                if (value == "about:blank") return
+                currentUrl = value
+                if (!addressFocused) address = value
                 progress = 5
+                loading = true
+                loadError = null
+                canGoBack = view.canGoBack()
+                canGoForward = view.canGoForward()
+                detected.clear()
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
-                currentUrl = url.orEmpty()
+                val value = url.orEmpty()
+                if (value.isBlank() || value == "about:blank") return
+                currentUrl = value
+                if (!addressFocused) address = value
                 canGoBack = view.canGoBack()
                 canGoForward = view.canGoForward()
+                loading = false
+                progress = 100
+                store.recordVisit(value, pageTitle)
+                homeVersion++
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError,
+            ) {
+                if (!request.isForMainFrame) return
+                loading = false
+                progress = 0
+                loadError = error.description?.toString()
             }
 
             override fun shouldOverrideUrlLoading(
@@ -138,18 +320,101 @@ fun BrowserScreen(
                     captureRef.value(CapturedLink(url, view.settings.userAgentString, null, -1, null))
                     return true
                 }
+                // Non-web schemes belong to another app: tg://, market://, mailto:, intent://…
+                val scheme = runCatching { request.url.scheme }.getOrNull().orEmpty().lowercase()
+                if (scheme.isNotEmpty() && scheme !in WEB_SCHEMES) {
+                    openExternal(url)
+                    return true
+                }
                 return false
+            }
+
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest,
+            ): WebResourceResponse? {
+                // Runs on a WebView thread: only a cheap check here, the UI update is posted.
+                if (request.isForMainFrame) return null
+                val url = request.url.toString()
+                if (url.startsWith("blob:") || url.startsWith("data:")) return null
+                val kind = classifyLink(url) ?: return null
+                if (url.contains("favicon", ignoreCase = true)) return null
+                view.post {
+                    if (detected.none { it.url == url } && detected.size < DETECTED_LIMIT) {
+                        detected.add(DetectedLink(url, kind))
+                    }
+                }
+                return null
             }
         }
 
         webView.webChromeClient = object : WebChromeClient() {
+
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progress = newProgress
+                if (newProgress >= 100) loading = false
             }
 
             override fun onReceivedTitle(view: WebView, title: String?) {
                 pageTitle = title.orEmpty()
             }
+
+            override fun onCreateWindow(
+                view: WebView,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: android.os.Message,
+            ): Boolean {
+                val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                transport.webView = popupView
+                resultMsg.sendToTarget()
+                return true
+            }
+
+            override fun onShowCustomView(view: View, callback: WebChromeClient.CustomViewCallback) {
+                fullscreenCallback = callback
+                fullscreenView = view
+            }
+
+            override fun onHideCustomView() {
+                fullscreenView = null
+                fullscreenCallback?.onCustomViewHidden()
+                fullscreenCallback = null
+            }
+
+            override fun onShowFileChooser(
+                view: WebView,
+                callback: ValueCallback<Array<Uri>>,
+                params: WebChromeClient.FileChooserParams?,
+            ): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
+                val types = params?.acceptTypes?.filter { it.isNotBlank() } ?: emptyList()
+                val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = when {
+                        types.isEmpty() || types.any { it == "*/*" } -> "*/*"
+                        else -> types.first()
+                    }
+                    if (types.size > 1 && types.none { it == "*/*" }) {
+                        putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+                    }
+                    if (params?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    }
+                }
+                val started = runCatching { fileLauncher.launch(intent) }.isSuccess
+                if (!started) {
+                    fileCallback = null
+                    callback.onReceiveValue(null)
+                }
+                return started
+            }
+        }
+
+        webView.setFindListener { total, active, _ ->
+            findTotal = total
+            findActive = active
         }
 
         webView.setDownloadListener(
@@ -165,23 +430,75 @@ fun BrowserScreen(
                 )
             },
         )
+
+        // Long-press on a link or image: our own menu instead of the WebView default.
+        webView.setOnLongClickListener { view ->
+            val result = view.hitTestResult
+            val url = when (result.type) {
+                WebView.HitTestResult.SRC_ANCHOR_TYPE,
+                WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE,
+                WebView.HitTestResult.SRC_IMAGE_TYPE,
+                -> result.extra
+                else -> null
+            }
+            if (url.isNullOrBlank()) {
+                false
+            } else {
+                linkMenu = url
+                true
+            }
+        }
         true
+    }
+
+    val mobileAgent = remember { webView.settings.userAgentString }
+
+    // Text zoom and image blocking apply instantly; desktop mode needs a reload.
+    LaunchedEffect(textZoom) { webView.settings.textZoom = textZoom }
+    LaunchedEffect(blockImages) { webView.settings.blockNetworkImage = blockImages }
+    LaunchedEffect(desktopMode) {
+        webView.settings.userAgentString = if (desktopMode) DESKTOP_AGENT else mobileAgent
+        if (currentUrl.isNotBlank()) webView.reload()
+    }
+
+    LaunchedEffect(Unit) {
+        // Re-entering the tab restores the page the user left, not a blank start.
+        val restore = initialUrl.ifBlank { BrowserSession.url }
+        if (currentUrl.isBlank() && restore.isNotBlank()) {
+            pageTitle = BrowserSession.title
+            address = restore
+            go(restore)
+        }
     }
 
     DisposableEffect(webView) {
         onDispose {
+            // Switching bottom tabs destroys this screen; keep the address so the page comes back.
+            BrowserSession.url = if (currentUrl != "about:blank") currentUrl else ""
+            BrowserSession.title = pageTitle
+            runCatching { CookieManager.getInstance().flush() }
             runCatching {
                 webView.stopLoading()
                 webView.loadUrl("about:blank")
                 webView.destroy()
             }
+            runCatching { popupView.destroy() }
         }
     }
 
     BackHandler(enabled = canGoBack) {
-        if (webView.canGoBack()) {
-            webView.goBack()
-        }
+        if (webView.canGoBack()) webView.goBack()
+    }
+    BackHandler(enabled = findOpen) {
+        findOpen = false
+        findQuery = ""
+        webView.clearMatches()
+    }
+    BackHandler(enabled = fullscreenView != null) {
+        val callback = fullscreenCallback
+        fullscreenView = null
+        callback?.onCustomViewHidden()
+        fullscreenCallback = null
     }
 
     val hasPage = currentUrl.isNotBlank() && currentUrl != "about:blank"
@@ -192,109 +509,35 @@ fun BrowserScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .background(MaterialTheme.colorScheme.surface)
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
             ) {
-                OutlinedTextField(
-                    value = address,
-                    onValueChange = { address = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.browser_address_hint)) },
-                    leadingIcon = {
-                        if (currentUrl.startsWith("https://")) {
-                            Icon(
-                                imageVector = Icons.Filled.Lock,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.secondary,
-                            )
+                AddressRow(
+                    address = address,
+                    onAddressChange = { address = it },
+                    onFocusChange = { addressFocused = it },
+                    onGo = {
+                        val target = normalizeUrl(address, engine)
+                        if (target != null) {
+                            addressFocused = false
+                            address = target
+                            go(target)
                         }
                     },
-                    trailingIcon = {
-                        if (address.isNotBlank()) {
-                            IconButton(onClick = { address = "" }) {
-                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close))
-                            }
+                    canGoBack = canGoBack,
+                    canGoForward = canGoForward,
+                    loading = loading,
+                    hasPage = hasPage,
+                    onBack = { if (webView.canGoBack()) webView.goBack() },
+                    onForward = { if (webView.canGoForward()) webView.goForward() },
+                    onReload = {
+                        if (progress in 1..99) webView.stopLoading() else {
+                            if (hasPage) webView.reload() else goHome()
                         }
                     },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Go,
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onGo = {
-                            val target = normalizeUrl(address)
-                            if (target != null) {
-                                address = target
-                                webView.loadUrl(target)
-                            }
-                        },
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
+                    onMenu = { menuOpen = true },
                 )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(
-                        onClick = { if (webView.canGoBack()) webView.goBack() },
-                        enabled = canGoBack,
-                    ) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.browser_back))
-                    }
-                    IconButton(
-                        onClick = { if (webView.canGoForward()) webView.goForward() },
-                        enabled = canGoForward,
-                    ) {
-                        Icon(Icons.Filled.ArrowForward, contentDescription = stringResource(R.string.browser_forward))
-                    }
-                    IconButton(
-                        onClick = {
-                            if (progress in 1..99) webView.stopLoading() else webView.reload()
-                        },
-                    ) {
-                        Icon(
-                            imageVector = if (progress in 1..99) Icons.Filled.Close else Icons.Filled.Refresh,
-                            contentDescription = stringResource(R.string.browser_reload),
-                        )
-                    }
-
-                    Text(
-                        text = if (hasPage) pageTitle.ifBlank { currentUrl } else stringResource(R.string.browser_idle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-
-                    if (hasPage) {
-                        TextButton(
-                            onClick = {
-                                captureRef.value.invoke(
-                                    CapturedLink(
-                                        url = currentUrl,
-                                        userAgent = webView.settings.userAgentString,
-                                        mimeType = null,
-                                        contentLength = -1,
-                                        contentDisposition = null,
-                                    ),
-                                )
-                            },
-                        ) {
-                            Icon(
-                                Icons.Filled.Download,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.browser_download_page))
-                        }
-                    }
-                }
 
                 if (progress in 1..99) {
                     LinearProgressIndicator(
@@ -304,59 +547,681 @@ fun BrowserScreen(
                             .height(2.dp),
                     )
                 }
+
+                if (findOpen) {
+                    FindBar(
+                        query = findQuery,
+                        onChange = {
+                            findQuery = it
+                            if (it.isBlank()) {
+                                webView.clearMatches()
+                                findTotal = 0
+                                findActive = 0
+                            } else {
+                                webView.findAllAsync(it)
+                            }
+                        },
+                        active = findActive,
+                        total = findTotal,
+                        onPrev = { webView.findNext(false) },
+                        onNext = { webView.findNext(true) },
+                        onClose = {
+                            findOpen = false
+                            findQuery = ""
+                            webView.clearMatches()
+                        },
+                    )
+                }
+            }
+
+            // Anchored to the top-end corner so it drops under the menu button in both layouts.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.browser_menu_home)) },
+                        leadingIcon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                        onClick = { menuOpen = false; goHome() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.browser_menu_download)) },
+                        leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                        enabled = hasPage,
+                        onClick = {
+                            menuOpen = false
+                            captureRef.value(
+                                CapturedLink(currentUrl, webView.settings.userAgentString, null, -1, null),
+                            )
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (hasPage && store.isBookmarked(currentUrl)) {
+                                        R.string.browser_menu_bookmark_remove
+                                    } else {
+                                        R.string.browser_menu_bookmark_add
+                                    },
+                                ),
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                if (hasPage && store.isBookmarked(currentUrl)) Icons.Filled.Bookmark
+                                else Icons.Filled.BookmarkBorder,
+                                contentDescription = null,
+                            )
+                        },
+                        enabled = hasPage,
+                        onClick = {
+                            menuOpen = false
+                            store.toggleBookmark(currentUrl, pageTitle)
+                            homeVersion++
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.browser_menu_find)) },
+                        leadingIcon = { Icon(Icons.Filled.FindInPage, contentDescription = null) },
+                        enabled = hasPage,
+                        onClick = { menuOpen = false; findOpen = true },
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.browser_menu_copy)) },
+                        leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+                        enabled = hasPage,
+                        onClick = {
+                            menuOpen = false
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(currentUrl))
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.browser_menu_share)) },
+                        leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                        enabled = hasPage,
+                        onClick = { menuOpen = false; shareUrl(context, currentUrl) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.browser_menu_external)) },
+                        leadingIcon = { Icon(Icons.Filled.OpenInNew, contentDescription = null) },
+                        enabled = hasPage,
+                        onClick = { menuOpen = false; openExternal(currentUrl) },
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.browser_menu_desktop)) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.DesktopWindows,
+                                contentDescription = null,
+                                tint = if (desktopMode) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        onClick = { menuOpen = false; desktopMode = !desktopMode },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.browser_menu_no_images)) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.Image,
+                                contentDescription = null,
+                                tint = if (blockImages) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        onClick = { menuOpen = false; blockImages = !blockImages },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.browser_menu_text_size, textZoom)) },
+                        leadingIcon = { Icon(Icons.Filled.Language, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            textZoom = when {
+                                textZoom >= 150 -> 80
+                                else -> textZoom + 20
+                            }
+                        },
+                    )
+                }
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
             AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
 
-            if (!hasPage) {
-                Column(
+            if (detected.isNotEmpty() && hasPage) {
+                DetectedChip(
+                    count = detected.size,
+                    onOpen = { showMedia = true },
                     modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(12.dp),
+                )
+            }
+
+            if (!hasPage) {
+                key(homeVersion) {
+                    BrowserHome(
+                        store = store,
+                        engine = engine,
+                        onEngineChange = {
+                            engine = it
+                            store.engine = it
+                        },
+                        onNavigate = { target ->
+                            val url = normalizeUrl(target, engine)
+                            if (url != null) {
+                                address = url
+                                go(url)
+                            }
+                        },
+                        onPaste = {
+                            val text = clipboard.getText()?.text?.trim().orEmpty()
+                            if (text.isNotBlank()) {
+                                val url = normalizeUrl(text, engine) ?: text
+                                address = url
+                                go(url)
+                            }
+                        },
+                        onClearHistory = {
+                            store.clearHistory()
+                            homeVersion++
+                        },
+                        onRemove = {
+                            store.removeHistory(it)
+                            homeVersion++
+                        },
+                    )
+                }
+            }
+
+            if (loadError != null) {
+                ErrorPanel(
+                    message = loadError.orEmpty(),
+                    onRetry = { if (currentUrl.isNotBlank()) go(currentUrl) else goHome() },
+                    onExternal = { openExternal(currentUrl) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            fullscreenView?.let { view ->
+                Box(
+                    Modifier
                         .fillMaxSize()
-                        .padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                        .background(Color.Black),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth(),
+                    AndroidView(
+                        factory = { view },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    IconButton(
+                        onClick = {
+                            val callback = fullscreenCallback
+                            fullscreenView = null
+                            callback?.onCustomViewHidden()
+                            fullscreenCallback = null
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .statusBarsPadding()
+                            .padding(8.dp),
                     ) {
-                        Column(Modifier.padding(20.dp)) {
-                            Text(
-                                text = stringResource(R.string.browser_hint_title),
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = stringResource(R.string.browser_hint_body),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Start,
-                            )
-                        }
+                        Icon(Icons.Filled.Close, contentDescription = null, tint = Color.White)
                     }
+                }
+            }
+        }
+    }
+
+    if (showMedia) {
+        ModalBottomSheet(onDismissRequest = { showMedia = false }) {
+            MediaSheet(
+                links = detected,
+                onDownload = { link ->
+                    showMedia = false
+                    captureRef.value(
+                        CapturedLink(link.url, webView.settings.userAgentString, null, -1, null),
+                    )
+                },
+                onDownloadAll = {
+                    showMedia = false
+                    detected.forEach { link ->
+                        captureRef.value(
+                            CapturedLink(link.url, webView.settings.userAgentString, null, -1, null),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    linkMenu?.let { url ->
+        ModalBottomSheet(onDismissRequest = { linkMenu = null }) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = 16.dp),
+            ) {
+                Text(
+                    text = url,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                )
+                SheetAction(Icons.Filled.Download, stringResource(R.string.browser_sheet_download)) {
+                    linkMenu = null
+                    captureRef.value(CapturedLink(url, webView.settings.userAgentString, null, -1, null))
+                }
+                SheetAction(Icons.Filled.OpenInNew, stringResource(R.string.browser_sheet_open)) {
+                    linkMenu = null
+                    go(url)
+                }
+                SheetAction(Icons.Filled.ContentCopy, stringResource(R.string.browser_sheet_copy)) {
+                    linkMenu = null
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(url))
+                }
+                SheetAction(Icons.Filled.Share, stringResource(R.string.browser_sheet_share)) {
+                    linkMenu = null
+                    shareUrl(context, url)
+                }
+                SheetAction(Icons.Filled.DesktopWindows, stringResource(R.string.browser_sheet_external)) {
+                    linkMenu = null
+                    openExternal(url)
                 }
             }
         }
     }
 }
 
-/** Accepts a bare host, adds https, and rejects anything that is not a web address. */
-internal fun normalizeUrl(raw: String): String? {
+@Composable
+private fun AddressRow(
+    address: String,
+    onAddressChange: (String) -> Unit,
+    onFocusChange: (Boolean) -> Unit,
+    onGo: () -> Unit,
+    canGoBack: Boolean,
+    canGoForward: Boolean,
+    loading: Boolean,
+    hasPage: Boolean,
+    onBack: () -> Unit,
+    onForward: () -> Unit,
+    onReload: () -> Unit,
+    onMenu: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack, enabled = canGoBack) {
+            Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.browser_back))
+        }
+
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.weight(1f),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val icon = when {
+                    !hasPage -> Icons.Filled.Search
+                    address.startsWith("https://") -> Icons.Filled.Lock
+                    else -> Icons.Filled.Language
+                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(start = 12.dp)
+                        .size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextField(
+                    value = address,
+                    onValueChange = onAddressChange,
+                    placeholder = {
+                        Text(
+                            stringResource(R.string.browser_address_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Go,
+                    ),
+                    keyboardActions = KeyboardActions(onGo = { onGo() }),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent,
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { onFocusChange(it.isFocused) },
+                )
+            }
+        }
+
+        // Only takes space once there is somewhere to go forward to.
+        if (canGoForward) {
+            IconButton(onClick = onForward) {
+                Icon(
+                    Icons.Filled.ArrowForward,
+                    contentDescription = stringResource(R.string.browser_forward),
+                )
+            }
+        }
+
+        IconButton(onClick = onReload) {
+            Icon(
+                imageVector = if (loading) Icons.Filled.Close else Icons.Filled.Refresh,
+                contentDescription = stringResource(R.string.browser_reload),
+            )
+        }
+
+        IconButton(onClick = onMenu) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+        }
+    }
+}
+
+@Composable
+private fun FindBar(
+    query: String,
+    onChange: (String) -> Unit,
+    active: Int,
+    total: Int,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Filled.FindInPage,
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(start = 12.dp)
+                    .size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextField(
+                value = query,
+                onValueChange = onChange,
+                placeholder = {
+                    Text(stringResource(R.string.browser_find_hint), style = MaterialTheme.typography.bodySmall)
+                },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
+                modifier = Modifier.weight(1f),
+            )
+            if (query.isNotBlank()) {
+                Text(
+                    text = if (total == 0) "0 / 0" else "${active + 1} / $total",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                IconButton(onClick = onPrev, enabled = total > 1) {
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null)
+                }
+                IconButton(onClick = onNext, enabled = total > 1) {
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                }
+            }
+            IconButton(onClick = onClose) {
+                Icon(Icons.Filled.Close, contentDescription = null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetectedChip(
+    count: Int,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.primary,
+        shadowElevation = 6.dp,
+        modifier = modifier.clickable(onClick = onOpen),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            Icon(
+                Icons.Filled.Download,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.browser_detected, count),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MediaSheet(
+    links: List<DetectedLink>,
+    onDownload: (DetectedLink) -> Unit,
+    onDownloadAll: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 4.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.browser_detected_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = stringResource(R.string.browser_detected_body, links.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (links.size > 1) {
+                TextButton(onClick = onDownloadAll) {
+                    Text(stringResource(R.string.browser_download_all))
+                }
+            }
+        }
+        LazyColumn(modifier = Modifier.height(360.dp)) {
+            items(links, key = { it.url }) { link ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onDownload(link) }
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                    ) {
+                        Icon(
+                            imageVector = kindIcon(link.kind),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .size(20.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = link.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = kindLabel(link.kind),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(
+                        Icons.Filled.Download,
+                        contentDescription = stringResource(R.string.browser_sheet_download),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun SheetAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(16.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun ErrorPanel(
+    message: String,
+    onRetry: () -> Unit,
+    onExternal: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        modifier = modifier,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(32.dp),
+        ) {
+            Icon(
+                Icons.Filled.ErrorOutline,
+                contentDescription = null,
+                modifier = Modifier.size(56.dp),
+                tint = MaterialTheme.colorScheme.error,
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.browser_error_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                TextButton(onClick = onExternal) {
+                    Text(stringResource(R.string.browser_open_external))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun kindIcon(kind: LinkKind): ImageVector = when (kind) {
+    LinkKind.VIDEO, LinkKind.HLS, LinkKind.DASH -> Icons.Filled.Movie
+    LinkKind.AUDIO -> Icons.Filled.MusicNote
+    LinkKind.IMAGE -> Icons.Filled.Image
+    LinkKind.ARCHIVE -> Icons.Filled.FolderZip
+    LinkKind.APP -> Icons.Filled.Android
+    LinkKind.DOCUMENT -> Icons.Filled.Description
+    LinkKind.OTHER -> Icons.Filled.Star
+}
+
+@Composable
+private fun kindLabel(kind: LinkKind): String = when (kind) {
+    LinkKind.VIDEO -> stringResource(R.string.kind_video)
+    LinkKind.HLS -> stringResource(R.string.kind_hls)
+    LinkKind.DASH -> stringResource(R.string.kind_dash)
+    LinkKind.AUDIO -> stringResource(R.string.kind_audio)
+    LinkKind.IMAGE -> stringResource(R.string.kind_image)
+    LinkKind.ARCHIVE -> stringResource(R.string.kind_archive)
+    LinkKind.APP -> stringResource(R.string.kind_app)
+    LinkKind.DOCUMENT -> stringResource(R.string.kind_document)
+    LinkKind.OTHER -> stringResource(R.string.kind_other)
+}
+
+/** Accepts a bare host, adds https, and turns plain words into a search. */
+internal fun normalizeUrl(raw: String, engine: SearchEngine = SearchEngine.GOOGLE): String? {
     val text = raw.trim()
     if (text.isEmpty()) return null
-    val withScheme = when {
+    val query = engine.template.replace("%s", Uri.encode(text))
+    return when {
         text.startsWith("http://", ignoreCase = true) ||
             text.startsWith("https://", ignoreCase = true) -> text
 
-        text.contains(' ') -> "https://www.google.com/search?q=" + android.net.Uri.encode(text)
+        text.startsWith("about:") || text.startsWith("file://") -> text
+        text.contains(' ') -> query
+        text.contains('.') && !text.contains('/') -> "https://$text"
         text.contains('.') -> "https://$text"
-        else -> "https://www.google.com/search?q=" + android.net.Uri.encode(text)
+        else -> query
     }
-    return withScheme
 }
+
+private const val DETECTED_LIMIT = 60
+
+private const val DESKTOP_AGENT =
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+        "Chrome/124.0.0.0 Safari/537.36"
+
+private val WEB_SCHEMES = setOf("http", "https", "about", "javascript", "blob", "data", "file", "content")
 
 private val FILE_EXTENSIONS = setOf(
     "zip", "rar", "7z", "tar", "gz", "apk", "apks", "xapk", "exe", "msi",
@@ -373,4 +1238,21 @@ internal fun looksLikeFile(url: String): Boolean {
     val path = url.substringBefore('#').substringBefore('?')
     val extension = path.substringAfterLast('.', "").lowercase()
     return extension in FILE_EXTENSIONS
+}
+
+private fun shareUrl(context: android.content.Context, url: String) {
+    if (url.isBlank()) return
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, url)
+    }
+    runCatching {
+        context.startActivity(Intent.createChooser(intent, null))
+    }
+}
+
+private fun openExternally(context: android.content.Context, url: String) {
+    if (url.isBlank()) return
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+    runCatching { context.startActivity(intent) }
 }

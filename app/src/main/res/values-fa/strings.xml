@@ -288,4 +288,53 @@
     <string name="hero_queued">در صف</string>
     <string name="hero_active_count">%1$d فایل در حال انتقال</string>
     <string name="hero_completed_count">%1$d فایل تا اینجا تمام شده</string>
+
+    <!-- مرورگر -->
+    <string name="browser_menu_home">صفحهٔ شروع</string>
+    <string name="browser_menu_download">دانلود لینک همین صفحه</string>
+    <string name="browser_menu_bookmark_add">افزودن به نشانک‌ها</string>
+    <string name="browser_menu_bookmark_remove">حذف از نشانک‌ها</string>
+    <string name="browser_menu_find">جست‌وجو در صفحه</string>
+    <string name="browser_menu_copy">کپی آدرس</string>
+    <string name="browser_menu_share">اشتراک‌گذاری صفحه</string>
+    <string name="browser_menu_external">باز کردن در مرورگر دیگر</string>
+    <string name="browser_menu_desktop">نسخهٔ دسکتاپ</string>
+    <string name="browser_menu_no_images">بدون تصویر (کم‌مصرف)</string>
+    <string name="browser_menu_text_size">اندازهٔ متن: %1$d٪</string>
+    <string name="browser_find_hint">متنی در این صفحه</string>
+    <string name="browser_detected">%1$d فایل پیدا شد</string>
+    <string name="browser_detected_title">فایل‌های این صفحه</string>
+    <string name="browser_detected_body">رخش موقع گشتن، %1$d آدرس دانلود را می‌بیند.</string>
+    <string name="browser_download_all">دانلود همه</string>
+    <string name="browser_sheet_download">دانلود با رخش</string>
+    <string name="browser_sheet_open">باز کردن همین‌جا</string>
+    <string name="browser_sheet_copy">کپی لینک</string>
+    <string name="browser_sheet_share">اشتراک لینک</string>
+    <string name="browser_sheet_external">باز کردن در مرورگر دیگر</string>
+    <string name="browser_error_title">این صفحه باز نشد</string>
+    <string name="browser_open_external">باز کردن بیرون از برنامه</string>
+    <string name="browser_home_title">مرورگر رخش</string>
+    <string name="browser_home_subtitle">جست‌وجو کن، بعد هر فایلی را بزنی می‌آید به دانلود</string>
+    <string name="browser_home_paste">باز کردن لینک کلیپ‌بورد</string>
+    <string name="browser_home_bookmarks">نشانک‌ها</string>
+    <string name="browser_home_recent">اخیراً باز شده</string>
+    <string name="browser_home_clear">پاک کردن</string>
+    <string name="browser_home_empty">هنوز صفحه‌ای باز نکرده‌ای. سایت‌هایی که باز کنی اینجا می‌آیند.</string>
+    <string name="browser_home_forget">حذف از تاریخچه</string>
+    <string name="browser_home_tip">تا صفحه‌ای باز است، رخش بی‌صدا لینک‌های ویدیو، صدا و فایل‌ش را جمع می‌کند — نشان دانلود گوشهٔ صفحه را بزن تا ببینی‌شان.</string>
+
+    <string name="kind_video">ویدیو</string>
+    <string name="kind_hls">پخش HLS</string>
+    <string name="kind_dash">پخش DASH</string>
+    <string name="kind_audio">صدا</string>
+    <string name="kind_image">تصویر</string>
+    <string name="kind_archive">آرشیو</string>
+    <string name="kind_app">بستهٔ برنامه</string>
+    <string name="kind_document">سند</string>
+    <string name="kind_other">فایل</string>
+
+    <string name="engine_google">گوگل</string>
+    <string name="engine_bing">بینگ</string>
+    <string name="engine_duckduckgo">داک‌داک‌گو</string>
+    <string name="engine_wikipedia">ویکی‌پدیا</string>
 </resources>

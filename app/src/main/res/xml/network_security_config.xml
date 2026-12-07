@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A download manager has to be able to fetch plain http:// links: plenty of mirrors and
+  direct file hosts still serve over http only. HTTPS stays the default for every site that
+  offers it.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
