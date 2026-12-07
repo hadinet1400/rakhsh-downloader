@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class DownloadFilter { ALL, ACTIVE, PAUSED, DONE, FAILED }
+enum class DownloadFilter { ALL, ACTIVE, PAUSED, FAILED }
 
 private data class QueueState(
     val pausedAll: Boolean,
@@ -29,11 +29,16 @@ private data class ViewFilters(
     val filter: DownloadFilter,
     val query: String,
     val category: Category?,
+    val showCompleted: Boolean,
 )
 
 data class DownloadsUiState(
     val items: List<DownloadItem> = emptyList(),
     val filter: DownloadFilter = DownloadFilter.ALL,
+    /** Finished downloads stay folded away until the user asks for them. */
+    val showCompleted: Boolean = false,
+    val hiddenCompletedCount: Int = 0,
+    val filterCounts: Map<DownloadFilter, Int> = emptyMap(),
     val category: Category? = null,
     val query: String = "",
     val activeCount: Int = 0,
@@ -56,6 +61,7 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
     private val filter = MutableStateFlow(DownloadFilter.ALL)
     private val query = MutableStateFlow("")
     private val category = MutableStateFlow<Category?>(null)
+    private val showCompleted = MutableStateFlow(false)
 
     private val _undo = MutableStateFlow<DownloadEntity?>(null)
     val undo: StateFlow<DownloadEntity?> = _undo
@@ -65,8 +71,8 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
         container.dao.observeActiveParts(),
     ) { rows, parts -> rows to parts.groupBy { it.downloadId } }
 
-    private val viewFilters = combine(filter, query, category) { f, q, c ->
-        ViewFilters(f, q, c)
+    private val viewFilters = combine(filter, query, category, showCompleted) { f, q, c, s ->
+        ViewFilters(f, q, c, s)
     }
 
     val state: StateFlow<DownloadsUiState> = combine(
@@ -85,6 +91,7 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
         val currentFilter = filters.filter
         val currentQuery = filters.query
         val currentCategory = filters.category
+        val currentShowCompleted = filters.showCompleted
         val (rows, storedParts) = rowsAndParts
         val pausedAll = queue.pausedAll
         val liveParts = queue.parts
@@ -92,10 +99,40 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
         val all = rows.map { entity ->
             DownloadItem.from(entity, live[entity.id], liveParts[entity.id] ?: storedParts[entity.id])
         }
-        val visible = all
+        val matching = all
             .filter { matchesFilter(it, currentFilter) && matchesQuery(it, currentQuery) }
             .filter { currentCategory == null || it.category == currentCategory }
-            .sortedWith(comparatorFor(settings.sortOrder))
+
+        // Finished rows are the archive, not the work: they sit at the bottom and stay folded.
+        val visible = matching
+            .filter {
+                currentFilter != DownloadFilter.ALL ||
+                    currentShowCompleted ||
+                    it.status != DownloadStatus.COMPLETED
+            }
+            .sortedWith(
+                compareBy<DownloadItem> { it.status == DownloadStatus.COMPLETED }
+                    .then(comparatorFor(settings.sortOrder)),
+            )
+
+        val hiddenCompleted = if (currentFilter == DownloadFilter.ALL && !currentShowCompleted) {
+            matching.count { it.status == DownloadStatus.COMPLETED }
+        } else {
+            0
+        }
+
+        val filterCounts = mapOf(
+            DownloadFilter.ALL to (matching.size - hiddenCompleted),
+            DownloadFilter.ACTIVE to matching.count {
+                it.status == DownloadStatus.QUEUED ||
+                    it.status == DownloadStatus.CONNECTING ||
+                    it.status == DownloadStatus.DOWNLOADING
+            },
+            DownloadFilter.PAUSED to matching.count { it.status == DownloadStatus.PAUSED },
+            DownloadFilter.FAILED to matching.count {
+                it.status == DownloadStatus.FAILED || it.status == DownloadStatus.CANCELED
+            },
+        )
 
         val completed = all.filter { it.status == DownloadStatus.COMPLETED }
         val active = all.filter { it.status.isActive && it.total > 0 }
@@ -105,6 +142,9 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
         DownloadsUiState(
             items = visible,
             filter = currentFilter,
+            showCompleted = currentShowCompleted,
+            hiddenCompletedCount = hiddenCompleted,
+            filterCounts = filterCounts,
             category = currentCategory,
             query = currentQuery,
             activeCount = all.count { it.status.isActive || it.status == DownloadStatus.QUEUED },
@@ -133,6 +173,10 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setQuery(value: String) {
         query.value = value
+    }
+
+    fun toggleShowCompleted() {
+        showCompleted.value = !showCompleted.value
     }
 
     fun setCategory(value: Category?) {
@@ -165,6 +209,17 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
     fun retry(id: Long) = viewModelScope.launch { container.manager.retry(id) }
 
     fun cancel(id: Long) = viewModelScope.launch { container.manager.cancel(id) }
+
+    /** Queues the same address again, e.g. after the file was deleted or changed upstream. */
+    fun redownload(item: DownloadItem) = viewModelScope.launch {
+        container.manager.enqueue(
+            DownloadRequest(
+                url = item.url,
+                fileName = item.fileName,
+                category = item.category,
+            ),
+        )
+    }
 
     fun delete(id: Long) = viewModelScope.launch {
         _undo.value = container.manager.delete(id, deleteFile = false)
@@ -202,7 +257,6 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
             item.status == DownloadStatus.CONNECTING ||
             item.status == DownloadStatus.DOWNLOADING
         DownloadFilter.PAUSED -> item.status == DownloadStatus.PAUSED
-        DownloadFilter.DONE -> item.status == DownloadStatus.COMPLETED
         DownloadFilter.FAILED -> item.status == DownloadStatus.FAILED ||
             item.status == DownloadStatus.CANCELED
     }

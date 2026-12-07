@@ -282,12 +282,6 @@
     <string name="webdav_upload_done">Backup uploaded</string>
     <string name="webdav_failed">Cloud backup failed</string>
     <string name="webdav_hint">Works with Nextcloud, ownCloud and most NAS boxes. Use the full folder address, not the server home page.</string>
-    <string name="hero_title_active">Downloading</string>
-    <string name="hero_title_idle">Ready</string>
-    <string name="hero_waiting">Waiting for schedule</string>
-    <string name="hero_queued">queued</string>
-    <string name="hero_active_count">%1$d file(s) moving</string>
-    <string name="hero_completed_count">%1$d finished so far</string>
 
     <!-- Browser -->
     <string name="browser_menu_home">Start page</string>
@@ -391,4 +385,24 @@
     <string name="pref_hide_names_desc">Show only "Rakhsh" instead of the file name in notifications.</string>
     <string name="notif_complete_generic">A download finished</string>
     <string name="browser_menu_incognito">Incognito (no history)</string>
+    <string name="hero_title_active">Downloading</string>
+    <string name="hero_title_idle">Ready</string>
+    <string name="hero_paused">Everything paused</string>
+    <string name="hero_speed_caption">Current speed</string>
+    <string name="hero_free_caption">Free storage</string>
+    <string name="hero_stat_active">Downloading</string>
+    <string name="hero_stat_queued">Queued</string>
+    <string name="hero_stat_free">Free</string>
+    <string name="show_finished">Show %1$d finished download(s)</string>
+    <string name="hide_finished">Hide finished downloads</string>
+    <string name="filter_with_count">%1$s · %2$d</string>
+    <string name="action_select_all">Select all</string>
+    <string name="empty_active_title">Nothing is downloading</string>
+    <string name="empty_active_subtitle">Add a link, or resume one from the list below.</string>
+    <string name="empty_paused_title">Everything is stopped</string>
+    <string name="empty_paused_subtitle">No paused downloads; add a new link.</string>
+    <string name="empty_failed_title">Nothing has failed</string>
+    <string name="empty_failed_subtitle">Any download that errors shows up here for a retry.</string>
+    <string name="action_copy_link">Copy link</string>
+    <string name="action_redownload">Download again</string>
 </resources>

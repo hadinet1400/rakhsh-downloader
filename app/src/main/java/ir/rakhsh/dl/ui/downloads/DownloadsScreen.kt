@@ -29,6 +29,9 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.AlertDialog
@@ -108,6 +111,10 @@ fun DownloadsScreen(
     var selectionMode by remember { mutableStateOf(false) }
     var pendingDeleteFile by remember { mutableStateOf<Long?>(null) }
 
+    // The free-space figure only changes when a file lands, so keying it on the finished count
+    // avoids hitting the file system on every progress tick.
+    val freeSpace = remember(state.completedCount) { container.storage.freeSpaceBytes() }
+
     val snackbar = remember { SnackbarHostState() }
     val deletedMessage = stringResource(R.string.toast_deleted)
     val undoLabel = stringResource(R.string.toast_undo)
@@ -151,6 +158,19 @@ fun DownloadsScreen(
                         }
                     },
                     actions = {
+                        IconButton(
+                            onClick = {
+                                val visibleIds = state.items.map { it.id }
+                                if (selection.size == visibleIds.size) {
+                                    selection.clear()
+                                } else {
+                                    selection.clear()
+                                    selection.addAll(visibleIds)
+                                }
+                            },
+                        ) {
+                            Icon(Icons.Filled.SelectAll, contentDescription = stringResource(R.string.action_select_all))
+                        }
                         IconButton(
                             enabled = selection.isNotEmpty(),
                             onClick = {
@@ -348,18 +368,23 @@ fun DownloadsScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            HeroHeader(
-                activeCount = (state.activeCount - state.queuedCount).coerceAtLeast(0),
-                speedBps = state.totalSpeed,
-                queuedCount = state.queuedCount,
-                completedCount = state.completedCount,
-                completedBytes = state.completedBytes,
-                progress = state.activeProgress,
-                waitingForSchedule = state.waitingForSchedule,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            )
+            if (!selectionMode) {
+                HeroHeader(
+                    activeCount = (state.activeCount - state.queuedCount).coerceAtLeast(0),
+                    queuedCount = state.queuedCount,
+                    speedBps = state.totalSpeed,
+                    progress = state.activeProgress,
+                    freeSpaceBytes = freeSpace,
+                    pausedAll = state.pausedAll,
+                    waitingForSchedule = state.waitingForSchedule,
+                    onTogglePause = {
+                        if (state.pausedAll) viewModel.resumeAll() else viewModel.pauseAll()
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
 
-            if (state.waitingForSchedule) {
+            if (state.waitingForSchedule && !selectionMode) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -376,13 +401,16 @@ fun DownloadsScreen(
                 }
             }
 
-            FilterRow(
-                selected = state.filter,
-                onSelect = viewModel::setFilter,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
+            if (!selectionMode) {
+                FilterRow(
+                    selected = state.filter,
+                    counts = state.filterCounts,
+                    onSelect = viewModel::setFilter,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            }
 
-            if (state.categoryCounts.size > 1) {
+            if (state.categoryCounts.size > 1 && !selectionMode) {
                 CategoryRow(
                     counts = state.categoryCounts,
                     selected = state.category,
@@ -391,10 +419,25 @@ fun DownloadsScreen(
                 )
             }
 
-            if (state.items.isEmpty() && !state.loading) {
+            // A queue whose only rows are finished is not empty: the archive row below still
+            // has to be reachable.
+            val archiveOnly = state.filter == DownloadFilter.ALL && state.completedCount > 0
+            if (state.items.isEmpty() && !state.loading && !archiveOnly) {
+                val emptyTitle = when (state.filter) {
+                    DownloadFilter.ACTIVE -> R.string.empty_active_title
+                    DownloadFilter.PAUSED -> R.string.empty_paused_title
+                    DownloadFilter.FAILED -> R.string.empty_failed_title
+                    DownloadFilter.ALL -> R.string.empty_title
+                }
+                val emptySubtitle = when (state.filter) {
+                    DownloadFilter.ACTIVE -> R.string.empty_active_subtitle
+                    DownloadFilter.PAUSED -> R.string.empty_paused_subtitle
+                    DownloadFilter.FAILED -> R.string.empty_failed_subtitle
+                    DownloadFilter.ALL -> R.string.empty_subtitle
+                }
                 EmptyState(
-                    title = stringResource(R.string.empty_title),
-                    subtitle = stringResource(R.string.empty_subtitle),
+                    title = stringResource(emptyTitle),
+                    subtitle = stringResource(emptySubtitle),
                     actionLabel = stringResource(R.string.empty_cta),
                     onAction = onAddClick,
                 )
@@ -424,6 +467,7 @@ fun DownloadsScreen(
                             onRetry = { viewModel.retry(item.id) },
                             onCancel = { viewModel.cancel(item.id) },
                             onDelete = { viewModel.delete(item.id) },
+                            onRedownload = { viewModel.redownload(item) },
                             onDeleteWithFile = {
                                 if (state.confirmDelete) {
                                     pendingDeleteFile = item.id
@@ -433,6 +477,16 @@ fun DownloadsScreen(
                             },
                             compact = state.compact,
                         )
+                    }
+
+                    if (state.filter == DownloadFilter.ALL && state.completedCount > 0) {
+                        item(key = "finished-toggle") {
+                            FinishedToggle(
+                                count = state.completedCount,
+                                shown = state.showCompleted,
+                                onClick = viewModel::toggleShowCompleted,
+                            )
+                        }
                     }
                 }
             }
@@ -509,14 +563,15 @@ private fun sortLabel(order: SortOrder): Int = when (order) {
 @Composable
 private fun FilterRow(
     selected: DownloadFilter,
+    counts: Map<DownloadFilter, Int>,
     onSelect: (DownloadFilter) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Finished downloads are not a tab any more; they live folded under the list.
     val options = listOf(
         DownloadFilter.ALL to R.string.filter_all,
         DownloadFilter.ACTIVE to R.string.filter_active,
         DownloadFilter.PAUSED to R.string.filter_paused,
-        DownloadFilter.DONE to R.string.filter_done,
         DownloadFilter.FAILED to R.string.filter_failed,
     )
 
@@ -528,10 +583,55 @@ private fun FilterRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEach { (filter, label) ->
+            val count = counts[filter] ?: 0
             FilterChip(
                 selected = selected == filter,
                 onClick = { onSelect(filter) },
-                label = { Text(stringResource(label)) },
+                label = {
+                    Text(
+                        text = if (count > 0) {
+                            stringResource(R.string.filter_with_count, stringResource(label), count)
+                        } else {
+                            stringResource(label)
+                        },
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                },
+            )
+        }
+    }
+}
+
+/** One quiet row that unfolds the archive instead of giving it a tab of its own. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FinishedToggle(count: Int, shown: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Icon(
+                imageVector = if (shown) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = if (shown) {
+                    stringResource(R.string.hide_finished)
+                } else {
+                    stringResource(R.string.show_finished, count)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
             )
         }
     }

@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +66,7 @@ fun DownloadRow(
     onCancel: () -> Unit,
     onDelete: () -> Unit,
     onDeleteWithFile: () -> Unit,
+    onRedownload: () -> Unit = {},
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     selected: Boolean = false,
@@ -74,6 +76,7 @@ fun DownloadRow(
     var menuOpen by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
+    val clipboard = LocalClipboardManager.current
     val vertical = if (compact) 8.dp else 12.dp
 
     Surface(
@@ -249,6 +252,10 @@ fun DownloadRow(
                             }
 
                             DownloadStatus.COMPLETED -> {
+                                MenuItem(stringResource(R.string.action_redownload)) {
+                                    menuOpen = false
+                                    onRedownload()
+                                }
                                 MenuItem(stringResource(R.string.action_delete)) {
                                     menuOpen = false
                                     onDelete()
@@ -258,6 +265,12 @@ fun DownloadRow(
                                     onDeleteWithFile()
                                 }
                             }
+                        }
+                        MenuItem(stringResource(R.string.action_copy_link)) {
+                            menuOpen = false
+                            clipboard.setText(
+                                androidx.compose.ui.text.AnnotatedString(item.url),
+                            )
                         }
                     }
                 }

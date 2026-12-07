@@ -3,6 +3,7 @@ package ir.rakhsh.dl.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +18,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,18 +42,20 @@ import ir.rakhsh.dl.util.formatSpeed
 /**
  * The dashboard at the top of the list.
  *
- * It answers one question at a glance — "what is happening right now?" — and falls back to
- * an archive summary when the queue is empty, so the header is never dead space.
+ * It answers one question at a glance — "what is happening right now?" — and when the queue
+ * is quiet it answers the next one instead: "how much room do I have left?". Finished
+ * downloads deliberately do not appear here; they belong to the archive at the bottom.
  */
 @Composable
 fun HeroHeader(
     activeCount: Int,
-    speedBps: Long,
     queuedCount: Int,
-    completedCount: Int,
-    completedBytes: Long,
+    speedBps: Long,
     progress: Float,
+    freeSpaceBytes: Long,
+    pausedAll: Boolean,
     waitingForSchedule: Boolean,
+    onTogglePause: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -71,7 +75,7 @@ fun HeroHeader(
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(gradient)
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -85,7 +89,7 @@ fun HeroHeader(
                     imageVector = when {
                         waitingForSchedule -> Icons.Filled.Schedule
                         busy -> Icons.Filled.Bolt
-                        else -> Icons.Filled.CheckCircle
+                        else -> Icons.Filled.CloudDownload
                     },
                     contentDescription = null,
                     tint = Color.White,
@@ -98,6 +102,7 @@ fun HeroHeader(
                 Text(
                     text = when {
                         waitingForSchedule -> stringResource(R.string.hero_waiting)
+                        busy && pausedAll -> stringResource(R.string.hero_paused)
                         busy -> stringResource(R.string.hero_title_active)
                         else -> stringResource(R.string.hero_title_idle)
                     },
@@ -105,34 +110,44 @@ fun HeroHeader(
                     color = Color.White.copy(alpha = 0.82f),
                 )
                 Text(
-                    text = when {
-                        busy -> formatSpeed(speedBps)
-                        else -> formatBytes(completedBytes)
-                    },
+                    text = if (busy && !pausedAll) formatSpeed(speedBps) else formatBytes(freeSpaceBytes),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                 )
+                Text(
+                    text = if (busy && !pausedAll) {
+                        stringResource(R.string.hero_speed_caption)
+                    } else {
+                        stringResource(R.string.hero_free_caption)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.72f),
+                )
             }
 
-            if (queuedCount > 0) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = queuedCount.toString(),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
-                    Text(
-                        text = stringResource(R.string.hero_queued),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.78f),
+            if (busy) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.2f))
+                        .clickable(onClick = onTogglePause),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (pausedAll) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                        contentDescription = stringResource(
+                            if (pausedAll) R.string.action_resume_all else R.string.action_pause_all,
+                        ),
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
         }
 
-        if (busy) {
+        if (busy && !pausedAll && progress > 0f) {
             Spacer(Modifier.height(14.dp))
             Box(
                 modifier = Modifier
@@ -149,28 +164,61 @@ fun HeroHeader(
                         .background(Color.White),
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = stringResource(R.string.hero_active_count, activeCount),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.82f),
-                )
-                if (progress > 0f) {
-                    Text(
-                        text = "· ${(progress * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.82f),
-                    )
-                }
-            }
-        } else {
             Spacer(Modifier.height(6.dp))
             Text(
-                text = stringResource(R.string.hero_completed_count, completedCount),
+                text = "${(animatedProgress * 100).toInt()}%",
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.78f),
+                color = Color.White.copy(alpha = 0.82f),
             )
         }
+
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.16f)),
+        )
+        Spacer(Modifier.height(12.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            HeroStat(
+                value = activeCount.toString(),
+                label = stringResource(R.string.hero_stat_active),
+                modifier = Modifier.weight(1f),
+            )
+            HeroStat(
+                value = queuedCount.toString(),
+                label = stringResource(R.string.hero_stat_queued),
+                modifier = Modifier.weight(1f),
+            )
+            HeroStat(
+                value = formatBytes(freeSpaceBytes),
+                label = stringResource(R.string.hero_stat_free),
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroStat(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.74f),
+            maxLines = 1,
+        )
     }
 }
