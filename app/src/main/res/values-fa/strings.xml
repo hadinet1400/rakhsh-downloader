@@ -387,4 +387,7 @@
     <string name="lock_confirm_off">برای خاموش کردن قفل، رمز را وارد کن</string>
     <string name="action_clear">پاک کردن</string>
     <string name="action_change">تغییر</string>
+    <string name="pref_hide_names">پنهان کردن نام فایل در اعلان</string>
+    <string name="pref_hide_names_desc">در اعلان‌ها به‌جای نام فایل، فقط «رخش» نشان داده شود.</string>
+    <string name="notif_complete_generic">یک فایل دانلود شد</string>
 </resources>

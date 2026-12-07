@@ -18,12 +18,13 @@ import androidx.core.content.FileProvider
 import ir.rakhsh.dl.MainActivity
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.model.LiveProgress
+import ir.rakhsh.dl.security.LockStore
 import ir.rakhsh.dl.util.formatBytes
 import ir.rakhsh.dl.util.formatSpeed
 import java.io.File
 import java.util.Locale
 
-class Notifier(private val context: Context) {
+class Notifier(private val context: Context, private val lock: LockStore? = null) {
 
     private val manager = NotificationManagerCompat.from(context)
 
@@ -61,6 +62,7 @@ class Notifier(private val context: Context) {
         paused: Boolean,
         showProgress: Boolean = true,
     ): Notification {
+        val safeTitle = if (lock?.settings?.hideNames == true) null else title
         val openApp = PendingIntent.getActivity(
             context,
             0,
@@ -108,7 +110,7 @@ class Notifier(private val context: Context) {
 
         return NotificationCompat.Builder(context, CHANNEL_PROGRESS)
             .setSmallIcon(R.drawable.ic_stat_rakhsh)
-            .setContentTitle(title ?: context.getString(R.string.app_name))
+            .setContentTitle(safeTitle ?: context.getString(R.string.app_name))
             .setContentText(content)
             .setContentIntent(openApp)
             .setOngoing(!paused)
@@ -155,7 +157,13 @@ class Notifier(private val context: Context) {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_DONE)
             .setSmallIcon(R.drawable.ic_stat_rakhsh)
-            .setContentTitle(context.getString(R.string.notif_complete_title, fileName))
+            .setContentTitle(
+                if (lock?.settings?.hideNames == true) {
+                    context.getString(R.string.notif_complete_generic)
+                } else {
+                    context.getString(R.string.notif_complete_title, fileName)
+                },
+            )
             .setContentText(formatBytes(size))
             .setContentIntent(open)
             .setAutoCancel(true)

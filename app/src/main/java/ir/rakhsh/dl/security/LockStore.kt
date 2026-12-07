@@ -12,6 +12,8 @@ data class LockSettings(
     val biometric: Boolean = false,
     val autoLockMs: Long = 0L,
     val hidePreview: Boolean = false,
+    /** Keep file names out of notifications while the lock is armed. */
+    val hideNames: Boolean = false,
 )
 
 /**
@@ -95,12 +97,18 @@ class LockStore(context: Context) {
         refresh()
     }
 
+    fun setHideNames(value: Boolean) {
+        prefs.edit().putBoolean(KEY_HIDE_NAMES, value).apply()
+        refresh()
+    }
+
     private fun read(): LockSettings = LockSettings(
         lockEnabled = prefs.getBoolean(KEY_ENABLED, false) && hasPin(),
         hasPin = hasPin(),
         biometric = prefs.getBoolean(KEY_BIOMETRIC, false),
         autoLockMs = prefs.getLong(KEY_AUTO_LOCK, 0L),
         hidePreview = prefs.getBoolean(KEY_HIDE_PREVIEW, false),
+        hideNames = prefs.getBoolean(KEY_HIDE_NAMES, false),
     )
 
     private fun refresh() {
@@ -114,6 +122,7 @@ class LockStore(context: Context) {
         const val KEY_BIOMETRIC = "biometric"
         const val KEY_AUTO_LOCK = "auto_lock_ms"
         const val KEY_HIDE_PREVIEW = "hide_preview"
+        const val KEY_HIDE_NAMES = "hide_names"
         const val KEY_ATTEMPTS = "failed_attempts"
         const val KEY_UNTIL = "locked_until"
 

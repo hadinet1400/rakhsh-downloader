@@ -130,6 +130,13 @@ fun SecuritySettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     )
                     SettingsDivider()
                     SwitchRow(
+                        title = stringResource(R.string.pref_hide_names),
+                        description = stringResource(R.string.pref_hide_names_desc),
+                        checked = lock.hideNames,
+                        onChange = { container.lock.store.setHideNames(it) },
+                    )
+                    SettingsDivider()
+                    SwitchRow(
                         title = stringResource(R.string.pref_incognito),
                         description = stringResource(R.string.pref_incognito_desc),
                         checked = incognito,

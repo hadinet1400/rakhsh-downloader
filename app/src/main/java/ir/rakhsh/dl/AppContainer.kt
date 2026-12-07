@@ -46,7 +46,7 @@ class AppContainer(context: Context) {
             categoryFoldersProvider = { categoryFoldersHolder.get() },
         )
     }
-    val notifier: Notifier by lazy { Notifier(appContext) }
+    val notifier: Notifier by lazy { Notifier(appContext, lock.store) }
 
     /** PIN and fingerprint gate; read synchronously by the activity. */
     val lock: AppLockController by lazy { AppLockController(appContext) }
