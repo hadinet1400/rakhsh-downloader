@@ -53,6 +53,7 @@ import ir.rakhsh.dl.ui.settings.NetworkSettingsScreen
 import ir.rakhsh.dl.ui.settings.NotificationsSettingsScreen
 import ir.rakhsh.dl.ui.settings.ScheduleSettingsScreen
 import ir.rakhsh.dl.ui.settings.SettingsHomeScreen
+import ir.rakhsh.dl.ui.settings.SecuritySettingsScreen
 import ir.rakhsh.dl.ui.settings.SettingsRoutes
 import ir.rakhsh.dl.ui.settings.StorageSettingsScreen
 import kotlinx.coroutines.launch
@@ -225,6 +226,10 @@ fun RakhshNavHost(container: AppContainer) {
 
             composable(SettingsRoutes.ABOUT) {
                 AboutSettingsScreen(container, onBack = { navController.popBackStack() })
+            }
+
+            composable(SettingsRoutes.SECURITY) {
+                SecuritySettingsScreen(container, onBack = { navController.popBackStack() })
             }
 
             composable(

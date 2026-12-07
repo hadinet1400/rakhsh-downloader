@@ -4,21 +4,35 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import ir.rakhsh.dl.data.prefs.AppSettings
 import ir.rakhsh.dl.data.prefs.ThemeMode
 import ir.rakhsh.dl.ui.RakhshNavHost
+import ir.rakhsh.dl.ui.lock.LockScreen
 import ir.rakhsh.dl.ui.theme.RakhshTheme
 import ir.rakhsh.dl.util.extractFirstUrl
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+/**
+ * A [FragmentActivity] rather than a plain one because the fingerprint prompt is a fragment
+ * under the hood; everything else is ordinary Compose.
+ */
+class MainActivity : FragmentActivity() {
 
     private val container: AppContainer
         get() = (application as RakhshApp).container
@@ -31,9 +45,27 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         handleIntent(intent)
 
+        // Lock switches live outside DataStore, so the window flag is applied on every change.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                container.lock.store.state.collect { lock ->
+                    if (lock.hidePreview) {
+                        window.setFlags(
+                            WindowManager.LayoutParams.FLAG_SECURE,
+                            WindowManager.LayoutParams.FLAG_SECURE,
+                        )
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                    container.lock.onSettingsChanged()
+                }
+            }
+        }
+
         setContent {
             val settings by container.settings.settings
                 .collectAsStateWithLifecycle(initialValue = AppSettings())
+            val locked by container.lock.locked.collectAsStateWithLifecycle()
 
             val darkTheme = when (settings.themeMode) {
                 ThemeMode.LIGHT -> false
@@ -47,9 +79,28 @@ class MainActivity : ComponentActivity() {
                 amoled = settings.amoled,
                 accent = settings.accent,
             ) {
-                RakhshNavHost(container = container)
+                Box(Modifier.fillMaxSize()) {
+                    if (locked) {
+                        // Only the gate is composed while locked; nothing behind it can leak.
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            LockScreen(controller = container.lock, onUnlocked = {})
+                        }
+                    } else {
+                        RakhshNavHost(container = container)
+                    }
+                }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        container.lock.onForeground()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        container.lock.onBackground()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -67,6 +118,7 @@ class MainActivity : ComponentActivity() {
         if (!hasFocus) return
 
         lifecycleScope.launch {
+            if (container.lock.locked.value) return@launch
             if (!container.settings.settings.first().clipboardPrompt) return@launch
             val clip = readClipboardLink() ?: return@launch
             if (clip == lastOfferedClip) return@launch

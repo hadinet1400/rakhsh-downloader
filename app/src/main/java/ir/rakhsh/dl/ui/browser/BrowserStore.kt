@@ -47,6 +47,15 @@ class BrowserStore(context: Context) {
             prefs.edit().putString(KEY_ENGINE, value.id).apply()
         }
 
+    // ---- privacy ----------------------------------------------------------
+
+    /** Incognito browsing: visits are not written to history. */
+    var incognito: Boolean
+        get() = prefs.getBoolean(KEY_INCOGNITO, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_INCOGNITO, value).apply()
+        }
+
     // ---- bookmarks --------------------------------------------------------
 
     fun bookmarks(): List<BrowserEntry> = read(KEY_BOOKMARKS)
@@ -70,6 +79,7 @@ class BrowserStore(context: Context) {
     fun history(): List<BrowserEntry> = read(KEY_HISTORY)
 
     fun recordVisit(url: String, title: String) {
+        if (incognito) return
         if (url.isBlank() || url == "about:blank" || !url.startsWith("http")) return
         val name = title.ifBlank { url }
         val next = (listOf(BrowserEntry(url, name, System.currentTimeMillis())) +
@@ -125,6 +135,7 @@ class BrowserStore(context: Context) {
         const val KEY_ENGINE = "engine"
         const val KEY_BOOKMARKS = "bookmarks"
         const val KEY_HISTORY = "history"
+        const val KEY_INCOGNITO = "incognito"
         const val HISTORY_LIMIT = 300
     }
 }

@@ -11,6 +11,7 @@ import ir.rakhsh.dl.engine.HttpProbe
 import ir.rakhsh.dl.engine.Notifier
 import ir.rakhsh.dl.data.backup.WebDavBackup
 import ir.rakhsh.dl.engine.dash.DashDownloader
+import ir.rakhsh.dl.security.AppLockController
 import ir.rakhsh.dl.engine.hls.HlsDownloader
 import ir.rakhsh.dl.storage.StorageManager
 import ir.rakhsh.dl.util.NetworkMonitor
@@ -46,6 +47,9 @@ class AppContainer(context: Context) {
         )
     }
     val notifier: Notifier by lazy { Notifier(appContext) }
+
+    /** PIN and fingerprint gate; read synchronously by the activity. */
+    val lock: AppLockController by lazy { AppLockController(appContext) }
     val network: NetworkState by lazy { NetworkState(appContext) }
 
     val client: OkHttpClient by lazy {
