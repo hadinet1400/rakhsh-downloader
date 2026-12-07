@@ -1,8 +1,6 @@
 package ir.rakhsh.dl.engine.dash
 
 import java.net.URI
-import org.xmlpull.v1.XmlPullParser
-import org.xmlpull.v1.XmlPullParserFactory
 
 data class DashSegment(
     val url: String,
@@ -35,25 +33,76 @@ object DashManifest {
     }
 
     fun parse(text: String, baseUrl: String): DashStream {
-        val factory = XmlPullParserFactory.newInstance().apply { isNamespaceAware = false }
-        val parser = factory.newPullParser()
-        parser.setInput(text.reader())
-
-        var documentBase = baseUrl
         val representations = mutableListOf<Representation>()
-
+        var documentBase = baseUrl
         var current: Representation? = null
-        var insideRepresentation = false
+        // Text between tags; only BaseURL needs it.
+        var pendingText: StringBuilder? = null
 
-        var event = parser.eventType
-        while (event != XmlPullParser.END_DOCUMENT) {
-            when (event) {
-                XmlPullParser.START_TAG -> when (parser.name) {
+        val handler = object : org.xml.sax.helpers.DefaultHandler() {
+            override fun startElement(
+                uri: String?,
+                localName: String?,
+                qName: String?,
+                attributes: org.xml.sax.Attributes,
+            ) {
+                val name = (localName ?: qName).orEmpty().substringAfter(':')
+                when (name) {
+                    "BaseURL" -> pendingText = StringBuilder()
+
+                    "Representation" -> {
+                        current = Representation(
+                            id = attributes.getValue("id"),
+                            bandwidth = attributes.getValue("bandwidth")?.toLongOrNull() ?: 0L,
+                            mimeType = attributes.getValue("mimeType"),
+                            width = attributes.getValue("width")?.toIntOrNull() ?: 0,
+                            height = attributes.getValue("height")?.toIntOrNull() ?: 0,
+                            baseUrl = documentBase,
+                        )
+                    }
+
+                    "SegmentBase" -> current?.indexRange = attributes.getValue("indexRange")
+
+                    "SegmentList" -> current?.usesSegmentList = true
+
+                    "SegmentTemplate" -> current?.let { representation ->
+                        // Manifests in the wild put the useful template last; the latest wins.
+                        attributes.getValue("media")?.let { representation.media = it }
+                        attributes.getValue("startNumber")?.toIntOrNull()
+                            ?.let { representation.startNumber = it }
+                        attributes.getValue("timescale")?.toLongOrNull()
+                            ?.let { representation.timescale = it }
+                    }
+
+                    "SegmentURL" -> current?.let { representation ->
+                        attributes.getValue("media")?.let(representation.segmentUrls::add)
+                    }
+
+                    "S" -> current?.let { representation ->
+                        val start = attributes.getValue("t")?.toLongOrNull()
+                        val duration = attributes.getValue("d")?.toLongOrNull()
+                        val repeat = attributes.getValue("r")?.toIntOrNull() ?: 0
+                        if (start != null && duration != null) {
+                            representation.timeline.add(Triple(start, duration, repeat))
+                        }
+                    }
+                }
+            }
+
+            override fun characters(ch: CharArray, start: Int, length: Int) {
+                pendingText?.append(ch, start, length)
+            }
+
+            override fun endElement(uri: String?, localName: String?, qName: String?) {
+                val name = (localName ?: qName).orEmpty().substringAfter(':')
+                when (name) {
                     "BaseURL" -> {
-                        val value = runCatching { parser.nextText() }.getOrDefault("").trim()
+                        val value = pendingText?.toString()?.trim().orEmpty()
+                        pendingText = null
                         if (value.isNotEmpty()) {
-                            if (insideRepresentation && current != null) {
-                                current!!.baseUrl = resolve(current!!.baseUrl, value)
+                            val representation = current
+                            if (representation != null) {
+                                representation.baseUrl = resolve(representation.baseUrl, value)
                             } else {
                                 documentBase = resolve(documentBase, value)
                             }
@@ -61,56 +110,20 @@ object DashManifest {
                     }
 
                     "Representation" -> {
-                        insideRepresentation = true
-                        current = Representation(
-                            id = parser.getAttributeValue(null, "id"),
-                            bandwidth = parser.getAttributeValue(null, "bandwidth")?.toLongOrNull() ?: 0L,
-                            mimeType = parser.getAttributeValue(null, "mimeType"),
-                            width = parser.getAttributeValue(null, "width")?.toIntOrNull() ?: 0,
-                            height = parser.getAttributeValue(null, "height")?.toIntOrNull() ?: 0,
-                            baseUrl = documentBase,
-                        )
+                        current?.let { representations += it }
+                        current = null
                     }
-
-                    "SegmentBase" -> current?.let { representation ->
-                        representation.indexRange = parser.getAttributeValue(null, "indexRange")
-                    }
-
-                    "SegmentList" -> current?.let { representation ->
-                        representation.usesSegmentList = true
-                    }
-
-                    "SegmentTemplate" -> current?.let { representation ->
-                        // Manifests in the wild put the useful template last; the latest wins.
-                        parser.getAttributeValue(null, "media")?.let { representation.media = it }
-                        parser.getAttributeValue(null, "startNumber")?.toIntOrNull()
-                            ?.let { representation.startNumber = it }
-                        parser.getAttributeValue(null, "timescale")?.toLongOrNull()
-                            ?.let { representation.timescale = it }
-                    }
-
-                    "SegmentURL" -> current?.let { representation ->
-                        parser.getAttributeValue(null, "media")?.let(representation.segmentUrls::add)
-                    }
-
-                    "S" -> current?.let { representation ->
-                        val start = parser.getAttributeValue(null, "t")?.toLongOrNull()
-                        val duration = parser.getAttributeValue(null, "d")?.toLongOrNull()
-                        val repeat = parser.getAttributeValue(null, "r")?.toIntOrNull() ?: 0
-                        if (start != null && duration != null) {
-                            representation.timeline.add(Triple(start, duration, repeat))
-                        }
-                    }
-                }
-
-                XmlPullParser.END_TAG -> if (parser.name == "Representation") {
-                    current?.let { representations += it }
-                    current = null
-                    insideRepresentation = false
                 }
             }
-            event = parser.next()
         }
+
+        val factory = javax.xml.parsers.SAXParserFactory.newInstance().apply {
+            isNamespaceAware = true
+        }
+        factory.newSAXParser().parse(
+            text.byteInputStream(),
+            handler,
+        )
 
         val best = representations
             .filter { it.hasSegments() }
