@@ -22,10 +22,17 @@ data class DashStream(
  * Minimal MPD reader. It covers the two shapes real sites serve: a single file per
  * representation (SegmentBase) and a numbered series of chunks (SegmentList/SegmentTemplate).
  *
+ * Deliberately hand-tokenised instead of using an XML library: an MPD is flat enough that a
+ * small scanner is enough, and the Android XML classes are stubs in plain JVM unit tests.
+ *
  * Full live-dynamic manifests with time-based templates are out of scope on purpose: the
  * template maths needs a full clock model and would be a source of silent corruption.
  */
 object DashManifest {
+
+    private val TAG = Regex("""<\s*/?\s*([A-Za-z0-9:_.-]+)([^>]*)>""")
+    private val ATTRIBUTE = Regex("""([A-Za-z0-9:_.-]+)\s*=\s*"([^"]*)"""")
+    private val BASE_URL_TEXT = Regex("""<BaseURL[^>]*>([^<]*)</BaseURL>""", RegexOption.IGNORE_CASE)
 
     fun isDash(url: String): Boolean {
         val path = url.substringBefore('#').substringBefore('?').lowercase()
@@ -36,70 +43,37 @@ object DashManifest {
         val representations = mutableListOf<Representation>()
         var documentBase = baseUrl
         var current: Representation? = null
-        // Text between tags; only BaseURL needs it.
-        var pendingText: StringBuilder? = null
 
-        val handler = object : org.xml.sax.helpers.DefaultHandler() {
-            override fun startElement(
-                uri: String?,
-                localName: String?,
-                qName: String?,
-                attributes: org.xml.sax.Attributes,
-            ) {
-                val name = elementName(localName, qName)
-                when (name) {
-                    "BaseURL" -> pendingText = StringBuilder()
+        var cursor = 0
+        while (true) {
+            val match = TAG.find(text, cursor) ?: break
+            val raw = match.value
+            val name = match.groupValues[1].substringAfter(':')
+            val rawAttributes = match.groupValues[2]
+            val isClosing = raw.trimStart().startsWith("</")
 
-                    "Representation" -> {
-                        current = Representation(
-                            id = attributes.getValue("id"),
-                            bandwidth = attributes.getValue("bandwidth")?.toLongOrNull() ?: 0L,
-                            mimeType = attributes.getValue("mimeType"),
-                            width = attributes.getValue("width")?.toIntOrNull() ?: 0,
-                            height = attributes.getValue("height")?.toIntOrNull() ?: 0,
-                            baseUrl = documentBase,
-                        )
-                    }
-
-                    "SegmentBase" -> current?.indexRange = attributes.getValue("indexRange")
-
-                    "SegmentList" -> current?.usesSegmentList = true
-
-                    "SegmentTemplate" -> current?.let { representation ->
-                        // Manifests in the wild put the useful template last; the latest wins.
-                        attributes.getValue("media")?.let { representation.media = it }
-                        attributes.getValue("startNumber")?.toIntOrNull()
-                            ?.let { representation.startNumber = it }
-                        attributes.getValue("timescale")?.toLongOrNull()
-                            ?.let { representation.timescale = it }
-                    }
-
-                    "SegmentURL" -> current?.let { representation ->
-                        attributes.getValue("media")?.let(representation.segmentUrls::add)
-                    }
-
-                    "S" -> current?.let { representation ->
-                        val start = attributes.getValue("t")?.toLongOrNull()
-                        val duration = attributes.getValue("d")?.toLongOrNull()
-                        val repeat = attributes.getValue("r")?.toIntOrNull() ?: 0
-                        if (start != null && duration != null) {
-                            representation.timeline.add(Triple(start, duration, repeat))
-                        }
-                    }
+            if (isClosing) {
+                if (name == "Representation") {
+                    current?.let { representations += it }
+                    current = null
                 }
-            }
+            } else {
+                val attributes = parseAttributes(rawAttributes)
 
-            override fun characters(ch: CharArray, start: Int, length: Int) {
-                pendingText?.append(ch, start, length)
-            }
-
-            override fun endElement(uri: String?, localName: String?, qName: String?) {
-                val name = elementName(localName, qName)
                 when (name) {
+                    "Representation" -> current = Representation(
+                        id = attributes["id"],
+                        bandwidth = attributes["bandwidth"]?.toLongOrNull() ?: 0L,
+                        mimeType = attributes["mimeType"],
+                        width = attributes["width"]?.toIntOrNull() ?: 0,
+                        height = attributes["height"]?.toIntOrNull() ?: 0,
+                        baseUrl = current?.baseUrl ?: documentBase,
+                    )
+
                     "BaseURL" -> {
-                        val value = pendingText?.toString()?.trim().orEmpty()
-                        pendingText = null
-                        if (value.isNotEmpty()) {
+                        val value = BASE_URL_TEXT.find(text, match.range.first)
+                            ?.groupValues?.get(1)?.trim()
+                        if (!value.isNullOrEmpty()) {
                             val representation = current
                             if (representation != null) {
                                 representation.baseUrl = resolve(representation.baseUrl, value)
@@ -109,21 +83,36 @@ object DashManifest {
                         }
                     }
 
-                    "Representation" -> {
-                        current?.let { representations += it }
-                        current = null
+                    "SegmentBase" -> current?.indexRange = attributes["indexRange"]
+
+                    "SegmentList" -> current?.usesSegmentList = true
+
+                    "SegmentTemplate" -> current?.let { representation ->
+                        // Manifests in the wild put the useful template last; the latest wins.
+                        attributes["media"]?.let { representation.media = it }
+                        attributes["startNumber"]?.toIntOrNull()
+                            ?.let { representation.startNumber = it }
+                        attributes["timescale"]?.toLongOrNull()
+                            ?.let { representation.timescale = it }
+                    }
+
+                    "SegmentURL" -> current?.let { representation ->
+                        attributes["media"]?.let(representation.segmentUrls::add)
+                    }
+
+                    "S" -> current?.let { representation ->
+                        val start = attributes["t"]?.toLongOrNull()
+                        val duration = attributes["d"]?.toLongOrNull()
+                        val repeat = attributes["r"]?.toIntOrNull() ?: 0
+                        if (start != null && duration != null) {
+                            representation.timeline.add(Triple(start, duration, repeat))
+                        }
                     }
                 }
             }
-        }
 
-        val factory = javax.xml.parsers.SAXParserFactory.newInstance().apply {
-            isNamespaceAware = true
+            cursor = match.range.last + 1
         }
-        factory.newSAXParser().parse(
-            text.byteInputStream(),
-            handler,
-        )
 
         val best = representations
             .filter { it.hasSegments() }
@@ -138,6 +127,9 @@ object DashManifest {
             height = best.height,
         )
     }
+
+    private fun parseAttributes(raw: String): Map<String, String> =
+        ATTRIBUTE.findAll(raw).associate { it.groupValues[1] to it.groupValues[2] }
 
     private fun resolve(base: String, reference: String): String =
         runCatching { URI(base).resolve(reference).toString() }.getOrDefault(reference)
@@ -163,8 +155,8 @@ object DashManifest {
 
         fun segments(): List<DashSegment> {
             // A single file with an index range: one range request for the whole media.
-            if (indexRange != null) {
-                val (start, end) = parseRange(indexRange!!)
+            indexRange?.let { range ->
+                val (start, end) = parseRange(range)
                 return listOf(DashSegment(baseUrl, 0, start, end))
             }
 
@@ -179,7 +171,6 @@ object DashManifest {
                 val count = timeline.sumOf { it.third + 1 }.takeIf { it > 0 } ?: 1
                 return (0 until count).map { index ->
                     val number = startNumber + index
-                    // DASH placeholders are literal text, not Kotlin templates.
                     // The padded form must be tried first, or the plain one eats its prefix.
                     val url = template
                         .replace(NUMBER_PADDED, "%05d".format(number))
@@ -192,17 +183,18 @@ object DashManifest {
             return listOf(DashSegment(baseUrl, 0))
         }
 
-        private companion object {
-            const val NUMBER = "\u0024Number\u0024"
-            const val NUMBER_PADDED = "\u0024Number%05d\u0024"
-            const val REPRESENTATION_ID = "\u0024RepresentationID\u0024"
-        }
-
         private fun parseRange(range: String): Pair<Long, Long> {
             val parts = range.split('-')
             val start = parts.getOrNull(0)?.toLongOrNull() ?: 0L
             val end = parts.getOrNull(1)?.toLongOrNull() ?: -1L
             return start to end
+        }
+
+        private companion object {
+            // Built from parts so Kotlin never sees a string template.
+            val NUMBER: String = "\u0024" + "Number" + "\u0024"
+            val NUMBER_PADDED: String = "\u0024" + "Number%05d" + "\u0024"
+            val REPRESENTATION_ID: String = "\u0024" + "RepresentationID" + "\u0024"
         }
     }
 }
