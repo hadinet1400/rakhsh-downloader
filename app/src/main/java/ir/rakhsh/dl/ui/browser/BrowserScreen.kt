@@ -360,6 +360,8 @@ internal fun normalizeUrl(raw: String): String? {
 
 private val FILE_EXTENSIONS = setOf(
     "zip", "rar", "7z", "tar", "gz", "apk", "apks", "xapk", "exe", "msi",
+    // Streaming manifests: the engine handles these, so they must not open as a page.
+    "m3u8", "mpd",
     "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "epub",
     "mp4", "mkv", "avi", "mov", "webm", "flv", "ts", "m4v",
     "mp3", "m4a", "ogg", "opus", "wav", "flac", "aac",

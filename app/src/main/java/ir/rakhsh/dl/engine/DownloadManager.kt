@@ -10,6 +10,8 @@ import ir.rakhsh.dl.data.model.DownloadStatus
 import ir.rakhsh.dl.data.model.LiveProgress
 import ir.rakhsh.dl.data.prefs.AppSettings
 import ir.rakhsh.dl.data.prefs.SettingsRepository
+import ir.rakhsh.dl.engine.dash.DashDownloader
+import ir.rakhsh.dl.engine.dash.DashManifest
 import ir.rakhsh.dl.engine.hls.HlsDownloader
 import ir.rakhsh.dl.engine.hls.HlsManifest
 import ir.rakhsh.dl.storage.StorageManager
@@ -18,6 +20,7 @@ import ir.rakhsh.dl.util.PowerState
 import ir.rakhsh.dl.util.SchedulePolicy
 import ir.rakhsh.dl.util.categoryFor
 import ir.rakhsh.dl.util.fileNameFromUrl
+import java.io.File
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -54,6 +57,7 @@ class DownloadManager(
     private val network: NetworkState,
     private val probe: HttpProbe,
     private val hls: HlsDownloader,
+    private val dash: DashDownloader,
     private val power: PowerState = PowerState(context),
 ) {
 
@@ -383,10 +387,18 @@ class DownloadManager(
         }
 
         try {
-            if (HlsManifest.isHls(entity.url)) {
-                downloadHls(entity, config, callbacks)
-                settled = true
-                return
+            when {
+                HlsManifest.isHls(entity.url) -> {
+                    downloadStreaming(entity, config, callbacks, isDash = false)
+                    settled = true
+                    return
+                }
+
+                DashManifest.isDash(entity.url) -> {
+                    downloadStreaming(entity, config, callbacks, isDash = true)
+                    settled = true
+                    return
+                }
             }
 
             val result = engine.run(
@@ -449,67 +461,100 @@ class DownloadManager(
     }
 
     /**
-     * HLS is a list of small files rather than one range-capable URL, so it gets its own path.
-     * The merged file is copied into the normal destination, which keeps resume and storage
-     * behaviour identical for the user.
+     * Streaming formats are a list of small files rather than one range-capable URL, so they
+     * get their own path. The merged result is copied into the normal destination, which keeps
+     * storage, notifications and "open when done" identical to a plain download.
      */
-    private suspend fun downloadHls(
+    private suspend fun downloadStreaming(
         entity: DownloadEntity,
         config: AppSettings,
         callbacks: EngineCallbacks,
+        isDash: Boolean,
     ) {
         callbacks.onStatus(DownloadStatus.DOWNLOADING)
 
-        val merged = hls.download(
-            url = entity.url,
-            userAgent = config.userAgent,
-            connections = config.connectionsPerDownload.coerceAtMost(6),
-        ) { progress ->
-            val speed = 0L
-            callbacks.onProgress(
-                LiveProgress(
-                    downloaded = progress.bytes,
-                    total = progress.bytes,
-                    speedBps = speed,
-                    partsDone = progress.segmentsDone,
-                    partsTotal = progress.segmentsTotal,
-                ),
+        val connections = config.connectionsPerDownload.coerceAtMost(6)
+        val merged: File
+        val extension: String
+        val mime: String
+
+        if (isDash) {
+            val (file, ext) = dash.download(
+                url = entity.url,
+                userAgent = config.userAgent,
+                connections = connections,
+            ) { progress ->
+                callbacks.onProgress(
+                    LiveProgress(
+                        downloaded = progress.bytes,
+                        total = progress.bytes,
+                        speedBps = 0,
+                        partsDone = progress.segmentsDone,
+                        partsTotal = progress.segmentsTotal,
+                    ),
+                )
+            }
+            merged = file
+            extension = ext
+            mime = if (ext == "webm") "video/webm" else "video/mp4"
+        } else {
+            merged = hls.download(
+                url = entity.url,
+                userAgent = config.userAgent,
+                connections = connections,
+            ) { progress ->
+                callbacks.onProgress(
+                    LiveProgress(
+                        downloaded = progress.bytes,
+                        total = progress.bytes,
+                        speedBps = 0,
+                        partsDone = progress.segmentsDone,
+                        partsTotal = progress.segmentsTotal,
+                    ),
+                )
+            }
+            extension = "ts"
+            mime = "video/mp2t"
+        }
+
+        val name = entity.fileName
+            .removeSuffix(".m3u8")
+            .removeSuffix(".mpd")
+            .let { if (it.endsWith(".$extension", ignoreCase = true)) it else "$it.$extension" }
+
+        try {
+            val handle = storage.openNew(name, mime, entity.category, entity.treeUri)
+            merged.inputStream().use { input ->
+                var position = 0L
+                val buffer = ByteArray(256 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    handle.target.writeAt(position, buffer, 0, read)
+                    position += read
+                }
+            }
+            handle.target.finish()
+
+            withContext(NonCancellable) {
+                runCatching {
+                    dao.markCompleted(entity.id, handle.location, System.currentTimeMillis())
+                }
+            }
+
+            notifier.notifyCompleted(
+                fileName = handle.fileName,
+                size = handle.target.size(),
+                sound = config.sound,
+                vibrate = config.vibrate,
+                location = handle.location,
+                mimeType = mime,
+                openFile = config.openAfterComplete,
             )
+        } finally {
+            // The merged copy lives in cache; leaving it behind would grow the cache forever.
+            merged.parentFile?.deleteRecursively()
         }
-
-        val name = entity.fileName.removeSuffix(".m3u8").let {
-            if (it.endsWith(".ts", ignoreCase = true)) it else "$it.ts"
-        }
-
-        val handle = storage.openNew(name, "video/mp2t", entity.category, entity.treeUri)
-        merged.inputStream().use { input ->
-            var position = 0L
-            val buffer = ByteArray(256 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                handle.target.writeAt(position, buffer, 0, read)
-                position += read
-            }
-        }
-        handle.target.finish()
-        merged.delete()
-
-        withContext(NonCancellable) {
-            runCatching {
-                dao.markCompleted(entity.id, handle.location, System.currentTimeMillis())
-            }
-        }
-
-        notifier.notifyCompleted(
-            fileName = handle.fileName,
-            size = handle.target.size(),
-            sound = config.sound,
-            vibrate = config.vibrate,
-            location = handle.location,
-            mimeType = "video/mp2t",
-            openFile = config.openAfterComplete,
-        )
     }
 
     private companion object {

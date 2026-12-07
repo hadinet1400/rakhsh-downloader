@@ -10,6 +10,7 @@ import ir.rakhsh.dl.engine.DownloadManager
 import ir.rakhsh.dl.engine.HttpProbe
 import ir.rakhsh.dl.engine.Notifier
 import ir.rakhsh.dl.data.backup.WebDavBackup
+import ir.rakhsh.dl.engine.dash.DashDownloader
 import ir.rakhsh.dl.engine.hls.HlsDownloader
 import ir.rakhsh.dl.storage.StorageManager
 import ir.rakhsh.dl.util.NetworkMonitor
@@ -69,6 +70,7 @@ class AppContainer(context: Context) {
         DownloadManager(
             appContext, dao, settings, engine, storage, notifier, network, probe,
             HlsDownloader(appContext, client),
+            DashDownloader(appContext, client),
         )
     }
 
