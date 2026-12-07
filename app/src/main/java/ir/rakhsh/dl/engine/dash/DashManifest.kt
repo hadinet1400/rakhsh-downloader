@@ -43,6 +43,10 @@ object DashManifest {
         val representations = mutableListOf<Representation>()
         var documentBase = baseUrl
         var current: Representation? = null
+        // mimeType usually sits on AdaptationSet and is inherited by its representations.
+        var adaptationMimeType: String? = null
+        var adaptationWidth = 0
+        var adaptationHeight = 0
 
         var cursor = 0
         while (true) {
@@ -57,16 +61,27 @@ object DashManifest {
                     current?.let { representations += it }
                     current = null
                 }
+                if (name == "AdaptationSet") {
+                    adaptationMimeType = null
+                    adaptationWidth = 0
+                    adaptationHeight = 0
+                }
             } else {
                 val attributes = parseAttributes(rawAttributes)
 
                 when (name) {
+                    "AdaptationSet" -> {
+                        adaptationMimeType = attributes["mimeType"]
+                        adaptationWidth = attributes["width"]?.toIntOrNull() ?: 0
+                        adaptationHeight = attributes["height"]?.toIntOrNull() ?: 0
+                    }
+
                     "Representation" -> current = Representation(
                         id = attributes["id"],
                         bandwidth = attributes["bandwidth"]?.toLongOrNull() ?: 0L,
-                        mimeType = attributes["mimeType"],
-                        width = attributes["width"]?.toIntOrNull() ?: 0,
-                        height = attributes["height"]?.toIntOrNull() ?: 0,
+                        mimeType = attributes["mimeType"] ?: adaptationMimeType,
+                        width = attributes["width"]?.toIntOrNull() ?: adaptationWidth,
+                        height = attributes["height"]?.toIntOrNull() ?: adaptationHeight,
                         baseUrl = current?.baseUrl ?: documentBase,
                     )
 
