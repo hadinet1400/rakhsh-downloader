@@ -1,6 +1,8 @@
 package ir.rakhsh.dl.ui.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,11 +11,20 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
@@ -31,8 +42,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -89,6 +104,8 @@ fun SettingsHomeScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item { IdentityHeader() }
+
             item {
                 PresetCard(settings = settings, onPick = viewModel::applyPreset)
             }
@@ -102,6 +119,7 @@ fun SettingsHomeScreen(
                             settings.maxConcurrent,
                             settings.connectionsPerDownload,
                         ),
+                        icon = Icons.Filled.Tune, tint = Color(0xFF6C5CE7),
                         onClick = { onOpen(SettingsRoutes.DOWNLOAD) },
                     )
                     HorizontalDivider()
@@ -116,24 +134,28 @@ fun SettingsHomeScreen(
                         } else {
                             stringResource(R.string.menu_schedule_off)
                         },
+                        icon = Icons.Filled.Schedule, tint = Color(0xFFE17055),
                         onClick = { onOpen(SettingsRoutes.SCHEDULE) },
                     )
                     HorizontalDivider()
                     MenuRow(
                         title = stringResource(R.string.section_appearance),
                         summary = stringResource(R.string.menu_appearance_summary),
+                        icon = Icons.Filled.Brush, tint = Color(0xFFE84393),
                         onClick = { onOpen(SettingsRoutes.APPEARANCE) },
                     )
                     HorizontalDivider()
                     MenuRow(
                         title = stringResource(R.string.section_notifications),
                         summary = stringResource(R.string.menu_notifications_summary),
+                        icon = Icons.Filled.Notifications, tint = Color(0xFFF39C12),
                         onClick = { onOpen(SettingsRoutes.NOTIFICATIONS) },
                     )
                     HorizontalDivider()
                     MenuRow(
                         title = stringResource(R.string.section_network),
                         summary = stringResource(R.string.menu_network_summary),
+                        icon = Icons.Filled.Wifi, tint = Color(0xFF00B894),
                         onClick = { onOpen(SettingsRoutes.NETWORK) },
                     )
                 }
@@ -144,18 +166,21 @@ fun SettingsHomeScreen(
                     MenuRow(
                         title = stringResource(R.string.section_storage),
                         summary = viewModel.storageLabel,
+                        icon = Icons.Filled.Folder, tint = Color(0xFF0E7490),
                         onClick = { onOpen(SettingsRoutes.STORAGE) },
                     )
                     HorizontalDivider()
                     MenuRow(
                         title = stringResource(R.string.section_backup),
                         summary = stringResource(R.string.menu_backup_summary),
+                        icon = Icons.Filled.CloudUpload, tint = Color(0xFF27AE60),
                         onClick = { onOpen(SettingsRoutes.BACKUP) },
                     )
                     HorizontalDivider()
                     MenuRow(
                         title = stringResource(R.string.section_about),
                         summary = stringResource(R.string.app_tagline),
+                        icon = Icons.Filled.Info, tint = Color(0xFF636E72),
                         onClick = { onOpen(SettingsRoutes.ABOUT) },
                     )
                 }
@@ -235,6 +260,56 @@ fun PresetCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun IdentityHeader() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primary,
+                        MaterialTheme.colorScheme.tertiary,
+                    ),
+                ),
+            )
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.2f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Download,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+            )
+            Text(
+                text = stringResource(R.string.app_tagline),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.82f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

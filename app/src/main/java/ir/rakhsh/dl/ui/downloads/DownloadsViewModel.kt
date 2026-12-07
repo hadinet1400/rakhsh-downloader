@@ -25,9 +25,16 @@ private data class QueueState(
     val waitingForSchedule: Boolean,
 )
 
+private data class ViewFilters(
+    val filter: DownloadFilter,
+    val query: String,
+    val category: Category?,
+)
+
 data class DownloadsUiState(
     val items: List<DownloadItem> = emptyList(),
     val filter: DownloadFilter = DownloadFilter.ALL,
+    val category: Category? = null,
     val query: String = "",
     val activeCount: Int = 0,
     val totalSpeed: Long = 0,
@@ -37,6 +44,10 @@ data class DownloadsUiState(
     val confirmDelete: Boolean = true,
     val waitingForSchedule: Boolean = false,
     val queuedCount: Int = 0,
+    val completedCount: Int = 0,
+    val completedBytes: Long = 0,
+    val activeProgress: Float = 0f,
+    val categoryCounts: Map<Category, Int> = emptyMap(),
     val loading: Boolean = true,
 )
 
@@ -44,6 +55,7 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
 
     private val filter = MutableStateFlow(DownloadFilter.ALL)
     private val query = MutableStateFlow("")
+    private val category = MutableStateFlow<Category?>(null)
 
     private val _undo = MutableStateFlow<DownloadEntity?>(null)
     val undo: StateFlow<DownloadEntity?> = _undo
@@ -53,11 +65,14 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
         container.dao.observeActiveParts(),
     ) { rows, parts -> rows to parts.groupBy { it.downloadId } }
 
+    private val viewFilters = combine(filter, query, category) { f, q, c ->
+        ViewFilters(f, q, c)
+    }
+
     val state: StateFlow<DownloadsUiState> = combine(
         rowsAndParts,
         container.manager.live,
-        filter,
-        query,
+        viewFilters,
         combine(
             container.manager.pausedAll,
             container.manager.parts,
@@ -66,7 +81,10 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
         ) { paused, liveParts, settings, waiting ->
             QueueState(paused, liveParts, settings, waiting)
         },
-    ) { rowsAndParts, live, currentFilter, currentQuery, queue ->
+    ) { rowsAndParts, live, filters, queue ->
+        val currentFilter = filters.filter
+        val currentQuery = filters.query
+        val currentCategory = filters.category
         val (rows, storedParts) = rowsAndParts
         val pausedAll = queue.pausedAll
         val liveParts = queue.parts
@@ -76,11 +94,18 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
         }
         val visible = all
             .filter { matchesFilter(it, currentFilter) && matchesQuery(it, currentQuery) }
+            .filter { currentCategory == null || it.category == currentCategory }
             .sortedWith(comparatorFor(settings.sortOrder))
+
+        val completed = all.filter { it.status == DownloadStatus.COMPLETED }
+        val active = all.filter { it.status.isActive && it.total > 0 }
+        val activeDownloaded = active.sumOf { it.downloaded }
+        val activeTotal = active.sumOf { it.total }
 
         DownloadsUiState(
             items = visible,
             filter = currentFilter,
+            category = currentCategory,
             query = currentQuery,
             activeCount = all.count { it.status.isActive || it.status == DownloadStatus.QUEUED },
             totalSpeed = all.filter { it.status.isActive }.sumOf { it.speedBps },
@@ -90,6 +115,14 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
             confirmDelete = settings.confirmDelete,
             waitingForSchedule = queue.waitingForSchedule,
             queuedCount = all.count { it.status == DownloadStatus.QUEUED },
+            completedCount = completed.size,
+            completedBytes = completed.sumOf { if (it.total > 0) it.total else it.downloaded },
+            activeProgress = if (activeTotal > 0) {
+                (activeDownloaded.toFloat() / activeTotal).coerceIn(0f, 1f)
+            } else {
+                0f
+            },
+            categoryCounts = all.groupingBy { it.category }.eachCount(),
             loading = false,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DownloadsUiState())
@@ -100,6 +133,10 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setQuery(value: String) {
         query.value = value
+    }
+
+    fun setCategory(value: Category?) {
+        category.value = if (category.value == value) null else value
     }
 
     fun setSortOrder(value: SortOrder) = viewModelScope.launch {

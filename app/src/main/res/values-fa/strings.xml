@@ -282,4 +282,10 @@
     <string name="webdav_upload_done">پشتیبان بارگذاری شد</string>
     <string name="webdav_failed">پشتیبان ابری ناموفق بود</string>
     <string name="webdav_hint">با Nextcloud، ownCloud و بیشتر NASها کار می‌کند. آدرس کامل پوشه را بده، نه صفحهٔ اصلی سرور.</string>
+    <string name="hero_title_active">در حال دانلود</string>
+    <string name="hero_title_idle">Finish</string>
+    <string name="hero_waiting">در انتظار زمان‌بندی</string>
+    <string name="hero_queued">در صف</string>
+    <string name="hero_active_count">%1$d فایل در حال انتقال</string>
+    <string name="hero_completed_count">%1$d فایل تا اینجا تمام شده</string>
 </resources>

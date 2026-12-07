@@ -2,7 +2,9 @@ package ir.rakhsh.dl.ui.detail
 
 import android.content.Intent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -51,6 +54,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,6 +70,8 @@ import ir.rakhsh.dl.data.db.DownloadEntity
 import ir.rakhsh.dl.data.model.PartSlice
 import ir.rakhsh.dl.data.model.DownloadStatus
 import ir.rakhsh.dl.ui.components.CategoryBadge
+import ir.rakhsh.dl.ui.components.CategoryColors
+import ir.rakhsh.dl.ui.components.categoryVisual
 import ir.rakhsh.dl.ui.components.SegmentedProgress
 import ir.rakhsh.dl.ui.components.SpeedChart
 import ir.rakhsh.dl.ui.components.errorLabel
@@ -134,65 +141,92 @@ fun DetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CategoryBadge(category = entity!!.category, size = 56.dp)
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text(
-                        text = entity!!.fileName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = if (status == DownloadStatus.FAILED) {
-                            errorLabel(entity!!.errorMessage)
-                        } else {
-                            statusLabel(status)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (status == DownloadStatus.FAILED) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                }
-            }
+            val heroColor = CategoryColors.of(entity!!.category)
+            val (heroIcon, _) = categoryVisual(entity!!.category)
 
-            Spacer(Modifier.height(24.dp))
-
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = String.format(Locale.US, "%d%%", (progress * 100).toInt()),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = buildString {
-                        append(formatBytes(downloaded))
-                        if (total > 0) {
-                            append(" / ")
-                            append(formatBytes(total))
-                        }
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 6.dp),
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-            LinearProgressIndicator(
-                progress = { progress },
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            )
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(heroColor, heroColor.copy(alpha = 0.72f)),
+                        ),
+                    )
+                    .padding(20.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = heroIcon,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = entity!!.fileName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = if (status == DownloadStatus.FAILED) {
+                                errorLabel(entity!!.errorMessage)
+                            } else {
+                                statusLabel(status)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.85f),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(18.dp))
+
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = String.format(Locale.US, "%d%%", (progress * 100).toInt()),
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = buildString {
+                            append(formatBytes(downloaded))
+                            if (total > 0) {
+                                append(" / ")
+                                append(formatBytes(total))
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.25f),
+                )
+            }
 
             Spacer(Modifier.height(20.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -2,6 +2,7 @@ package ir.rakhsh.dl.ui.components
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,9 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ir.rakhsh.dl.R
@@ -101,41 +104,91 @@ fun DownloadRow(
             }
 
             Column(Modifier.weight(1f)) {
-                Text(
-                    text = item.fileName,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = item.fileName,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    val extension = item.fileName.substringAfterLast('.', "")
+                    if (extension.isNotEmpty() && extension.length <= 5) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = extension.uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = CategoryColors.of(item.category),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(CategoryColors.of(item.category).copy(alpha = 0.12f))
+                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                        )
+                    }
+                }
                 Spacer(Modifier.height(if (compact) 1.dp else 3.dp))
-                Text(
-                    text = statusLine(item),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = when (item.status) {
-                        DownloadStatus.FAILED -> scheme.error
-                        DownloadStatus.COMPLETED -> scheme.secondary
-                        else -> scheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(
+                                statusColor(
+                                    item.status,
+                                    scheme.error,
+                                    scheme.secondary,
+                                    scheme.outline,
+                                    scheme.primary,
+                                ),
+                            ),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = statusLine(item),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = when (item.status) {
+                            DownloadStatus.FAILED -> scheme.error
+                            DownloadStatus.COMPLETED -> scheme.secondary
+                            else -> scheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (item.status != DownloadStatus.COMPLETED) {
                     Spacer(Modifier.height(if (compact) 5.dp else 8.dp))
-                    if (item.parts.size > 1) {
-                        // One cell per connection, so the split itself is visible in the list.
-                        SegmentedProgress(
-                            parts = item.parts,
-                            height = if (compact) 8.dp else 10.dp,
-                        )
-                    } else {
-                        LinearProgressIndicator(
-                            progress = { item.progress },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp)),
-                            color = if (item.status == DownloadStatus.PAUSED) scheme.outline else scheme.primary,
-                            trackColor = scheme.surfaceVariant,
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            if (item.parts.size > 1) {
+                                // One cell per connection, so the split itself is visible in the list.
+                                SegmentedProgress(
+                                    parts = item.parts,
+                                    height = if (compact) 8.dp else 10.dp,
+                                )
+                            } else {
+                                LinearProgressIndicator(
+                                    progress = { item.progress },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp)),
+                                    color = if (item.status == DownloadStatus.PAUSED) {
+                                        scheme.outline
+                                    } else {
+                                        scheme.primary
+                                    },
+                                    trackColor = scheme.surfaceVariant,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "${(item.progress * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -324,4 +377,17 @@ fun errorLabel(code: String?): String {
         // Older rows stored a raw message; showing it is better than hiding the reason.
         else -> code
     }
+}
+
+private fun statusColor(
+    status: DownloadStatus,
+    error: Color,
+    done: Color,
+    idle: Color,
+    active: Color,
+): Color = when (status) {
+    DownloadStatus.FAILED -> error
+    DownloadStatus.COMPLETED -> done
+    DownloadStatus.PAUSED, DownloadStatus.QUEUED -> idle
+    else -> active
 }

@@ -3,6 +3,7 @@ package ir.rakhsh.dl.ui.downloads
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +29,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.AlertDialog
@@ -66,6 +65,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -73,8 +74,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ir.rakhsh.dl.AppContainer
 import ir.rakhsh.dl.R
+import ir.rakhsh.dl.data.model.Category
 import ir.rakhsh.dl.data.prefs.SortOrder
+import ir.rakhsh.dl.ui.components.CategoryColors
 import ir.rakhsh.dl.ui.components.DownloadRow
+import ir.rakhsh.dl.ui.components.HeroHeader
 import ir.rakhsh.dl.ui.components.EmptyState
 import ir.rakhsh.dl.util.extractFirstUrl
 import ir.rakhsh.dl.util.formatSpeed
@@ -344,6 +348,17 @@ fun DownloadsScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
+            HeroHeader(
+                activeCount = (state.activeCount - state.queuedCount).coerceAtLeast(0),
+                speedBps = state.totalSpeed,
+                queuedCount = state.queuedCount,
+                completedCount = state.completedCount,
+                completedBytes = state.completedBytes,
+                progress = state.activeProgress,
+                waitingForSchedule = state.waitingForSchedule,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+
             if (state.waitingForSchedule) {
                 Surface(
                     modifier = Modifier
@@ -366,6 +381,15 @@ fun DownloadsScreen(
                 onSelect = viewModel::setFilter,
                 modifier = Modifier.padding(vertical = 8.dp),
             )
+
+            if (state.categoryCounts.size > 1) {
+                CategoryRow(
+                    counts = state.categoryCounts,
+                    selected = state.category,
+                    onSelect = viewModel::setCategory,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
 
             if (state.items.isEmpty() && !state.loading) {
                 EmptyState(
@@ -511,4 +535,51 @@ private fun FilterRow(
             )
         }
     }
+}
+
+@Composable
+private fun CategoryRow(
+    counts: Map<Category, Int>,
+    selected: Category?,
+    onSelect: (Category?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        counts.entries
+            .sortedByDescending { it.value }
+            .forEach { (category, count) ->
+                val color = CategoryColors.of(category)
+                FilterChip(
+                    selected = selected == category,
+                    onClick = { onSelect(category) },
+                    leadingIcon = {
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(color),
+                        )
+                    },
+                    label = { Text("${categoryLabel(category)} · $count") },
+                )
+            }
+    }
+}
+
+@Composable
+private fun categoryLabel(category: Category): String = when (category) {
+    Category.VIDEO -> stringResource(R.string.category_video)
+    Category.MUSIC -> stringResource(R.string.category_music)
+    Category.IMAGE -> stringResource(R.string.category_image)
+    Category.DOCUMENT -> stringResource(R.string.category_document)
+    Category.ARCHIVE -> stringResource(R.string.category_archive)
+    Category.APK -> stringResource(R.string.category_apk)
+    Category.OTHER -> stringResource(R.string.category_other)
 }
