@@ -69,6 +69,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -168,6 +169,7 @@ fun BrowserScreen(
     var popupUrl by remember { mutableStateOf<String?>(null) }
     var homeVersion by remember { mutableIntStateOf(0) }
     var engine by remember { mutableStateOf(store.engine) }
+    var incognito by remember { mutableStateOf(store.incognito) }
 
     val fileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
@@ -659,6 +661,22 @@ fun BrowserScreen(
                             )
                         },
                         onClick = { menuOpen = false; desktopMode = !desktopMode },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.browser_menu_incognito)) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.VisibilityOff,
+                                contentDescription = null,
+                                tint = if (incognito) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            incognito = !incognito
+                            store.incognito = incognito
+                        },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.browser_menu_no_images)) },

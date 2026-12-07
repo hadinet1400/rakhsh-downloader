@@ -106,7 +106,7 @@ class LockStore(context: Context) {
         lockEnabled = prefs.getBoolean(KEY_ENABLED, false) && hasPin(),
         hasPin = hasPin(),
         biometric = prefs.getBoolean(KEY_BIOMETRIC, false),
-        autoLockMs = prefs.getLong(KEY_AUTO_LOCK, 0L),
+        autoLockMs = prefs.getLong(KEY_AUTO_LOCK, 60_000L),
         hidePreview = prefs.getBoolean(KEY_HIDE_PREVIEW, false),
         hideNames = prefs.getBoolean(KEY_HIDE_NAMES, false),
     )
