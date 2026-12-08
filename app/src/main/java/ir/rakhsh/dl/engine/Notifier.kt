@@ -9,19 +9,17 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import ir.rakhsh.dl.MainActivity
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.model.LiveProgress
+import ir.rakhsh.dl.storage.buildOpenFileIntent
 import ir.rakhsh.dl.security.LockStore
 import ir.rakhsh.dl.util.formatBytes
 import ir.rakhsh.dl.util.formatSpeed
-import java.io.File
 import java.util.Locale
 
 class Notifier(private val context: Context, private val lock: LockStore? = null) {
@@ -174,17 +172,12 @@ class Notifier(private val context: Context, private val lock: LockStore? = null
         runCatching { manager.notify(fileName.hashCode(), notification) }
     }
 
-    /** Opens the finished file instead of the app, when the notification is tapped. */
-    private fun viewIntent(location: String, mimeType: String?): Intent? = runCatching {
-        val uri = if (location.startsWith("content:")) {
-            Uri.parse(location)
-        } else {
-            FileProvider.getUriForFile(context, "${context.packageName}.files", File(location))
-        }
-        Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, mimeType ?: "*/*")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-    }.getOrNull()
+    /**
+     * Opens the finished file instead of the app, when the notification is tapped. The URI
+     * rules live in one place so a file opens the same way from every entry point.
+     */
+    private fun viewIntent(location: String, mimeType: String?): Intent? =
+        buildOpenFileIntent(context, location, mimeType, openFile = true)
 
     @SuppressLint("MissingPermission")
     fun update(notification: Notification) {

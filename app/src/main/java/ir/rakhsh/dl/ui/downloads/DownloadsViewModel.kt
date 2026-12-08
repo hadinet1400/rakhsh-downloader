@@ -8,7 +8,11 @@ import ir.rakhsh.dl.data.model.Category
 import ir.rakhsh.dl.data.model.DownloadItem
 import ir.rakhsh.dl.data.model.DownloadRequest
 import ir.rakhsh.dl.data.model.DownloadStatus
+import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.prefs.SortOrder
+import ir.rakhsh.dl.storage.FileAction
+import ir.rakhsh.dl.storage.FileActions
+import ir.rakhsh.dl.storage.FileActionResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +69,10 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _undo = MutableStateFlow<DownloadEntity?>(null)
     val undo: StateFlow<DownloadEntity?> = _undo
+
+    /** A short sentence shown in the snackbar; null clears it. */
+    private val _message = MutableStateFlow<Int?>(null)
+    val message: StateFlow<Int?> = _message
 
     private val rowsAndParts = combine(
         container.dao.observeAll(),
@@ -209,6 +217,29 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
     fun retry(id: Long) = viewModelScope.launch { container.manager.retry(id) }
 
     fun cancel(id: Long) = viewModelScope.launch { container.manager.cancel(id) }
+
+    fun openFile(id: Long) = performFileAction(id, FileAction.OPEN)
+
+    fun showInFolder(id: Long) = performFileAction(id, FileAction.SHOW_IN_FOLDER)
+
+    fun shareFile(id: Long) = performFileAction(id, FileAction.SHARE)
+
+    fun dismissMessage() {
+        _message.value = null
+    }
+
+    /**
+     * Runs the same file action the detail page uses, then reports the outcome once.
+     * Nothing is printed to the log: the user either sees the file or a sentence saying why.
+     */
+    private fun performFileAction(id: Long, action: FileAction) = viewModelScope.launch {
+        val entity = container.dao.getById(id) ?: return@launch
+        _message.value = when (FileActions.perform(container.context, entity, action)) {
+            is FileActionResult.Done -> null
+            is FileActionResult.Missing -> R.string.file_missing
+            is FileActionResult.NoApp -> R.string.file_no_app
+        }
+    }
 
     /** Queues the same address again, e.g. after the file was deleted or changed upstream. */
     fun redownload(item: DownloadItem) = viewModelScope.launch {

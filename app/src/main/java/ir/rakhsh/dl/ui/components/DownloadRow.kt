@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -67,6 +68,8 @@ fun DownloadRow(
     onDelete: () -> Unit,
     onDeleteWithFile: () -> Unit,
     onRedownload: () -> Unit = {},
+    onOpenFile: () -> Unit = {},
+    onShowInFolder: () -> Unit = {},
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     selected: Boolean = false,
@@ -199,7 +202,7 @@ fun DownloadRow(
 
             if (!selecting) {
                 // The one action people reach for most, without opening a menu first.
-                QuickAction(item, onPause, onResume, onRetry)
+                QuickAction(item, onPause, onResume, onRetry, onOpenFile)
 
                 Box {
                     IconButton(onClick = { menuOpen = true }) {
@@ -252,6 +255,14 @@ fun DownloadRow(
                             }
 
                             DownloadStatus.COMPLETED -> {
+                                MenuItem(stringResource(R.string.action_open)) {
+                                    menuOpen = false
+                                    onOpenFile()
+                                }
+                                MenuItem(stringResource(R.string.action_show_in_folder)) {
+                                    menuOpen = false
+                                    onShowInFolder()
+                                }
                                 MenuItem(stringResource(R.string.action_redownload)) {
                                     menuOpen = false
                                     onRedownload()
@@ -286,6 +297,7 @@ private fun QuickAction(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRetry: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     val (icon, label, action) = when (item.status) {
         DownloadStatus.CONNECTING, DownloadStatus.DOWNLOADING ->
@@ -296,6 +308,10 @@ private fun QuickAction(
 
         DownloadStatus.FAILED, DownloadStatus.CANCELED ->
             Triple(Icons.Filled.Refresh, R.string.action_retry, onRetry)
+
+        // A finished file has an obvious next step; give it the same one-tap spot.
+        DownloadStatus.COMPLETED ->
+            Triple(Icons.Filled.OpenInNew, R.string.action_open, onOpen)
 
         else -> return
     }

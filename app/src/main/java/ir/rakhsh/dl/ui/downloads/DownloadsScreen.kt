@@ -78,6 +78,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import ir.rakhsh.dl.AppContainer
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.model.Category
+import ir.rakhsh.dl.data.model.DownloadStatus
 import ir.rakhsh.dl.data.prefs.SortOrder
 import ir.rakhsh.dl.ui.components.CategoryColors
 import ir.rakhsh.dl.ui.components.DownloadRow
@@ -99,12 +100,14 @@ fun DownloadsScreen(
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     val undo by viewModel.undo.collectAsStateWithLifecycle()
+    val messageRes by viewModel.message.collectAsStateWithLifecycle()
 
     var searchActive by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val haptics = LocalHapticFeedback.current
     val clipboard = LocalClipboardManager.current
     val selection = remember { mutableStateListOf<Long>() }
@@ -123,6 +126,12 @@ fun DownloadsScreen(
     BackHandler(enabled = selectionMode) {
         selectionMode = false
         selection.clear()
+    }
+
+    LaunchedEffect(messageRes) {
+        val res = messageRes ?: return@LaunchedEffect
+        snackbar.showSnackbar(context.getString(res))
+        viewModel.dismissMessage()
     }
 
     LaunchedEffect(undo) {
@@ -468,6 +477,12 @@ fun DownloadsScreen(
                             onCancel = { viewModel.cancel(item.id) },
                             onDelete = { viewModel.delete(item.id) },
                             onRedownload = { viewModel.redownload(item) },
+                            onOpenFile = {
+                                if (item.status == DownloadStatus.COMPLETED) {
+                                    viewModel.openFile(item.id)
+                                }
+                            },
+                            onShowInFolder = { viewModel.showInFolder(item.id) },
                             onDeleteWithFile = {
                                 if (state.confirmDelete) {
                                     pendingDeleteFile = item.id

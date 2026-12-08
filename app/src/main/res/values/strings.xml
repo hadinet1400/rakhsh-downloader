@@ -406,4 +406,11 @@
     <string name="empty_failed_subtitle">Any download that errors shows up here for a retry.</string>
     <string name="action_copy_link">Copy link</string>
     <string name="action_redownload">Download again</string>
+    <string name="action_show_in_folder">Show in folder</string>
+    <string name="action_share_file">Share file</string>
+    <string name="action_copy_path">Copy file path</string>
+    <string name="action_more_file">More actions</string>
+    <string name="open_with">Open with…</string>
+    <string name="file_missing">The file could not be found; it may have been deleted.</string>
+    <string name="file_no_app">No app is installed that can open this file.</string>
 </resources>

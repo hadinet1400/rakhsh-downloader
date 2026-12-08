@@ -406,4 +406,11 @@
     <string name="empty_failed_subtitle">هر دانلودی که خطا بدهد، اینجا برای تلاش دوباره می‌آید.</string>
     <string name="action_copy_link">کپی لینک</string>
     <string name="action_redownload">دانلود دوباره</string>
+    <string name="action_show_in_folder">نمایش در پوشه</string>
+    <string name="action_share_file">اشتراک‌گذاری فایل</string>
+    <string name="action_copy_path">کپی مسیر فایل</string>
+    <string name="action_more_file">کارهای بیشتر</string>
+    <string name="open_with">باز کردن با…</string>
+    <string name="file_missing">فایل پیدا نشد؛ ممکن است پاک شده باشد.</string>
+    <string name="file_no_app">برنامه‌ای برای باز کردن این فایل نصب نیست.</string>
 </resources>

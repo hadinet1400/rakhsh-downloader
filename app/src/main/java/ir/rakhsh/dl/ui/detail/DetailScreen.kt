@@ -1,6 +1,5 @@
 package ir.rakhsh.dl.ui.detail
 
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +21,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -37,6 +39,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -59,7 +64,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -68,18 +72,21 @@ import ir.rakhsh.dl.AppContainer
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.db.DownloadEntity
 import ir.rakhsh.dl.data.model.PartSlice
+import ir.rakhsh.dl.storage.FileAction
+import ir.rakhsh.dl.storage.FileActions
+import ir.rakhsh.dl.storage.FileActionResult
 import ir.rakhsh.dl.data.model.DownloadStatus
 import ir.rakhsh.dl.ui.components.CategoryBadge
 import ir.rakhsh.dl.ui.components.CategoryColors
 import ir.rakhsh.dl.ui.components.categoryVisual
 import ir.rakhsh.dl.ui.components.SegmentedProgress
 import ir.rakhsh.dl.ui.components.SpeedChart
+import ir.rakhsh.dl.ui.components.FileActionsSheet
 import ir.rakhsh.dl.ui.components.errorLabel
 import ir.rakhsh.dl.util.formatBytes
 import ir.rakhsh.dl.util.formatDate
 import ir.rakhsh.dl.util.formatEta
 import ir.rakhsh.dl.util.formatSpeed
-import java.io.File
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,6 +106,20 @@ fun DetailScreen(
 
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
+    var showFileActions by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val missingText = stringResource(R.string.file_missing)
+    val noAppText = stringResource(R.string.file_no_app)
+
+    fun runFileAction(action: FileAction) {
+        val current = entity ?: return
+        when (FileActions.perform(context, current, action)) {
+            is FileActionResult.Done -> Unit
+            is FileActionResult.Missing -> scope.launch { snackbar.showSnackbar(missingText) }
+            is FileActionResult.NoApp -> scope.launch { snackbar.showSnackbar(noAppText) }
+        }
+    }
     var history by remember { mutableStateOf(listOf<Float>()) }
 
     val speed = live?.speedBps ?: 0L
@@ -113,6 +134,7 @@ fun DetailScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.detail_title)) },
@@ -303,8 +325,11 @@ fun DetailScreen(
 
             InfoRow(label = stringResource(R.string.detail_server), value = hostOf(entity!!.url))
             InfoRow(label = stringResource(R.string.detail_created), value = formatDate(entity!!.createdAt))
-            entity!!.localPath?.let { path ->
-                InfoRow(label = stringResource(R.string.detail_path), value = displayPath(path))
+            entity!!.localPath?.let {
+                InfoRow(
+                    label = stringResource(R.string.detail_path),
+                    value = FileActions.locationLabel(context, entity!!),
+                )
             }
 
             if (status == DownloadStatus.COMPLETED) {
@@ -341,20 +366,67 @@ fun DetailScreen(
                     }
 
                     DownloadStatus.COMPLETED -> {
-                        FilledTonalButton(
-                            onClick = { openDownloaded(context, entity!!) },
+                        Button(
+                            onClick = { runFileAction(FileAction.OPEN) },
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.action_open))
                         }
+                        FilledTonalButton(
+                            onClick = { runFileAction(FileAction.SHOW_IN_FOLDER) },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.action_show_in_folder))
+                        }
+                    }
+                }
+            }
+
+            if (status == DownloadStatus.COMPLETED) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    OutlinedButton(
+                        onClick = { runFileAction(FileAction.SHARE) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.action_share_file))
+                    }
+                    OutlinedButton(
+                        onClick = { showFileActions = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.action_more_file))
                     }
                 }
             }
 
             Spacer(Modifier.height(40.dp))
         }
+    }
+
+    if (showFileActions && entity != null) {
+        FileActionsSheet(
+            entity = entity!!,
+            locationLabel = FileActions.locationLabel(context, entity!!),
+            onAction = { action ->
+                showFileActions = false
+                runFileAction(action)
+            },
+            onDismiss = { showFileActions = false },
+        )
     }
 
     if (confirmDelete) {
@@ -548,45 +620,8 @@ private fun PartRow(index: Int, total: Int, downloaded: Long, size: Long, done: 
 }
 
 /** Some servers send a generic type; the extension is a better hint for the viewer. */
-private fun guessMime(fileName: String): String = when (fileName.substringAfterLast('.', "").lowercase()) {
-    "mp4", "mkv", "avi", "webm" -> "video/*"
-    "mp3", "m4a", "ogg", "opus", "wav", "flac" -> "audio/*"
-    "jpg", "jpeg", "png", "gif", "webp" -> "image/*"
-    "pdf" -> "application/pdf"
-    "apk" -> "application/vnd.android.package-archive"
-    "zip" -> "application/zip"
-    "txt" -> "text/plain"
-    else -> "*/*"
-}
 
 private fun hostOf(url: String): String = runCatching {
     java.net.URI(url).host ?: url
 }.getOrDefault(url)
 
-private fun displayPath(path: String): String = when {
-    path.startsWith("content:") -> "Downloads/Rakhsh"
-    else -> path.substringAfterLast('/')
-}
-
-private fun openDownloaded(context: android.content.Context, entity: DownloadEntity) {
-    val path = entity.localPath ?: return
-    runCatching {
-        val uri = if (path.startsWith("content:")) {
-            android.net.Uri.parse(path)
-        } else {
-            FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.files",
-                File(path),
-            )
-        }
-        val mime = entity.mimeType ?: guessMime(entity.fileName)
-        val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, mime)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        if (context !is android.app.Activity) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-    }
-}
