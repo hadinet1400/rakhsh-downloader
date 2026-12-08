@@ -2,6 +2,7 @@ package ir.rakhsh.dl.ui.components
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -85,7 +86,7 @@ fun DownloadRow(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(if (compact) 16.dp else 20.dp))
+            .clip(RoundedCornerShape(if (compact) 14.dp else 16.dp))
             .combinedClickable(
                 onClick = if (selecting) onLongPress else onOpen,
                 onLongClick = {
@@ -95,7 +96,12 @@ fun DownloadRow(
             )
             .animateContentSize(),
         color = if (selected) scheme.primaryContainer else scheme.surface,
-        tonalElevation = if (selected) 0.dp else 1.dp,
+        tonalElevation = 0.dp,
+        border = if (selected) {
+            BorderStroke(1.5.dp, scheme.primary)
+        } else {
+            BorderStroke(1.dp, scheme.outlineVariant)
+        },
     ) {
         Row(
             modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = vertical, bottom = vertical),
@@ -171,7 +177,7 @@ fun DownloadRow(
                                 // One cell per connection, so the split itself is visible in the list.
                                 SegmentedProgress(
                                     parts = item.parts,
-                                    height = if (compact) 8.dp else 10.dp,
+                                    height = if (compact) 7.dp else 8.dp,
                                 )
                             } else {
                                 LinearProgressIndicator(

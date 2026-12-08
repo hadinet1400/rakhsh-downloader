@@ -33,7 +33,10 @@ private val LightScheme = lightColorScheme(
     onSurface = LightOnSurface,
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightOnSurfaceVariant,
+    tertiaryContainer = LightTertiaryContainer,
+    onTertiaryContainer = LightOnTertiaryContainer,
     outline = LightOutline,
+    outlineVariant = LightOutlineVariant,
     error = LightError,
 )
 
@@ -54,7 +57,10 @@ private val DarkScheme = darkColorScheme(
     onSurface = DarkOnSurface,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkOnSurfaceVariant,
+    tertiaryContainer = DarkTertiaryContainer,
+    onTertiaryContainer = DarkOnTertiaryContainer,
     outline = DarkOutline,
+    outlineVariant = DarkOutlineVariant,
     error = DarkError,
 )
 
@@ -79,12 +85,12 @@ private data class Accent(
 
 private fun accentOf(accent: AccentColor): Accent = when (accent) {
     AccentColor.BRAND -> Accent(
-        light = Violet,
-        lightContainer = VioletSoft,
-        onLightContainer = Color(0xFF1B0A6B),
+        light = Blue,
+        lightContainer = BlueSoft,
+        onLightContainer = Color(0xFF062B5E),
         dark = DarkPrimary,
-        darkContainer = Color(0xFF4230A8),
-        onDarkContainer = Color(0xFFE7E0FF),
+        darkContainer = Color(0xFF17457F),
+        onDarkContainer = Color(0xFFD7E7FF),
     )
 
     AccentColor.OCEAN -> Accent(

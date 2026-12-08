@@ -127,7 +127,12 @@ fun LockScreen(controller: AppLockController, onUnlocked: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(scheme.primary, scheme.tertiary))),
+            .background(Brush.verticalGradient(
+                listOf(
+                    scheme.primary,
+                    androidx.compose.ui.graphics.lerp(scheme.primary, Color.Black, 0.45f),
+                ),
+            )),
     ) {
         Column(
             modifier = Modifier

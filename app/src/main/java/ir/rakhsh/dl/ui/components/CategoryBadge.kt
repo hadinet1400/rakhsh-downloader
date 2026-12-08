@@ -31,13 +31,13 @@ import ir.rakhsh.dl.data.model.Category
  * glance — a tint that follows the wallpaper cannot promise either.
  */
 object CategoryColors {
-    val Video = Color(0xFF6C5CE7)
-    val Music = Color(0xFFE84393)
-    val Image = Color(0xFF00B894)
-    val Document = Color(0xFFF39C12)
-    val Archive = Color(0xFFE17055)
-    val Apk = Color(0xFF27AE60)
-    val Other = Color(0xFF636E72)
+    val Video = Color(0xFF2563EB)
+    val Music = Color(0xFFDB2777)
+    val Image = Color(0xFF059669)
+    val Document = Color(0xFFD97706)
+    val Archive = Color(0xFFEA580C)
+    val Apk = Color(0xFF16A34A)
+    val Other = Color(0xFF64748B)
 
     fun of(category: Category): Color = when (category) {
         Category.VIDEO -> Video
@@ -77,8 +77,8 @@ fun CategoryBadge(
             .background(
                 Brush.linearGradient(
                     listOf(
-                        tint.copy(alpha = 0.30f),
-                        tint.copy(alpha = 0.12f),
+                        tint.copy(alpha = 0.22f),
+                        tint.copy(alpha = 0.08f),
                     ),
                 ),
             ),

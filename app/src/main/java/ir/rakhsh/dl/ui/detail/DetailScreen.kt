@@ -111,6 +111,7 @@ fun DetailScreen(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val missingText = stringResource(R.string.file_missing)
     val noAppText = stringResource(R.string.file_no_app)
+    val copiedText = stringResource(R.string.folder_path_copied)
 
     fun runFileAction(action: FileAction) {
         val current = entity ?: return
@@ -118,6 +119,7 @@ fun DetailScreen(
             is FileActionResult.Done -> Unit
             is FileActionResult.Missing -> scope.launch { snackbar.showSnackbar(missingText) }
             is FileActionResult.NoApp -> scope.launch { snackbar.showSnackbar(noAppText) }
+            is FileActionResult.Copied -> scope.launch { snackbar.showSnackbar(copiedText) }
         }
     }
     var history by remember { mutableStateOf(listOf<Float>()) }

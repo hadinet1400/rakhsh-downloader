@@ -27,6 +27,9 @@ sealed interface FileActionResult {
     data object Done : FileActionResult
     data object Missing : FileActionResult
     data object NoApp : FileActionResult
+
+    /** Nothing could open the folder, so its path was copied instead. */
+    data object Copied : FileActionResult
 }
 
 /**
@@ -56,7 +59,9 @@ object FileActions {
 
     fun open(context: Context, entity: DownloadEntity, chooser: Boolean): FileActionResult {
         val uri = fileUri(context, entity) ?: return FileActionResult.Missing
-        if (!exists(context, entity)) return FileActionResult.Missing
+        // Content URIs are validated by the receiving app; only plain paths need a stat here.
+        val path = entity.localPath.orEmpty()
+        if (!path.startsWith("content:") && !File(path).exists()) return FileActionResult.Missing
 
         val mime = entity.mimeType ?: StorageMime.forName(entity.fileName)
         val view = Intent(Intent.ACTION_VIEW)
@@ -82,43 +87,105 @@ object FileActions {
         }
     }
 
-    /** Opens the folder that holds the file in the system file manager. */
+    /**
+     * Opens the folder that holds the file in whatever file manager the phone ships with.
+     *
+     * There is no single intent that every launcher understands, so the same folder is tried
+     * as a tree, as a document, and as the app's own SAF grant in turn. Only when all of them
+     * fail does the path go to the clipboard, which is still better than a dead button.
+     */
     fun showInFolder(context: Context, entity: DownloadEntity): FileActionResult {
-        val folder = folderUri(context, entity) ?: return FileActionResult.Missing
-        val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(folder, DIRECTORY_MIME)
-            .addFlags(
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
-            )
-            .newTaskIfNeeded(context)
+        val candidates = folderCandidates(context, entity)
+        if (candidates.isEmpty()) return copyFolderPath(context, entity)
 
-        return try {
-            context.startActivity(intent)
-            FileActionResult.Done
-        } catch (_: ActivityNotFoundException) {
-            // Last resort: the legacy documents UI of the plain Downloads folder.
-            val fallback = DocumentsContract.buildDocumentUri(
-                EXTERNAL_STORAGE_AUTHORITY,
-                "primary:Download",
-            )
-            try {
+        for (uri in candidates) {
+            val opened = runCatching {
                 context.startActivity(
                     Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(fallback, DIRECTORY_MIME)
+                        .setDataAndType(uri, DIRECTORY_MIME)
+                        .addFlags(
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION or
+                                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                        )
                         .newTaskIfNeeded(context),
                 )
-                FileActionResult.Done
-            } catch (_: Exception) {
-                FileActionResult.NoApp
-            }
-        } catch (_: SecurityException) {
-            FileActionResult.Missing
+            }.isSuccess
+            if (opened) return FileActionResult.Done
+
+            // Some file managers refuse directory URIs but accept a plain file URI hint.
+            val viaFile = runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, DIRECTORY_MIME)
+                        .putExtra("android.provider.extra.INITIAL_URI", uri)
+                        .newTaskIfNeeded(context),
+                )
+            }.isSuccess
+            if (viaFile) return FileActionResult.Done
         }
+
+        return copyFolderPath(context, entity)
+    }
+
+    /** Every URI shape that might point at the file's folder, most specific first. */
+    fun folderCandidates(context: Context, entity: DownloadEntity): List<Uri> {
+        val result = LinkedHashSet<Uri>()
+
+        // 1. The SAF tree the user granted, stepping up to the file's own directory.
+        val tree = entity.treeUri
+        if (!tree.isNullOrBlank()) {
+            val treeUri = runCatching { Uri.parse(tree) }.getOrNull()
+            val docId = entity.treePath
+                ?.let { runCatching { DocumentsContract.getDocumentId(Uri.parse(it)) }.getOrNull() }
+                ?: treeUri?.let { runCatching { DocumentsContract.getTreeDocumentId(it) }.getOrNull() }
+            if (treeUri != null && docId != null) {
+                runCatching {
+                    result += DocumentsContract.buildDocumentUriUsingTree(treeUri, parentDocumentId(docId))
+                }
+            }
+        }
+
+        val path = entity.localPath ?: return result.toList()
+
+        // 2. A MediaStore row: its folder is described by RELATIVE_PATH.
+        val relative = if (path.startsWith("content:")) {
+            relativePathOf(context, Uri.parse(path))
+        } else {
+            runCatching {
+                val root = android.os.Environment.getExternalStorageDirectory()
+                File(path).parentFile?.relativeTo(root)?.path
+            }.getOrNull()
+        }
+
+        if (!relative.isNullOrBlank()) {
+            val docId = folderDocumentId(relative) ?: ""
+            if (docId.isNotEmpty()) {
+                runCatching { result += DocumentsContract.buildTreeDocumentUri(EXTERNAL_STORAGE_AUTHORITY, docId) }
+                runCatching { result += DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, docId) }
+            }
+        }
+
+        // 3. The Downloads root is always present, so it is a decent last try.
+        runCatching {
+            result += DocumentsContract.buildTreeDocumentUri(EXTERNAL_STORAGE_AUTHORITY, "primary:Download")
+        }
+        runCatching {
+            result += DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, "primary:Download")
+        }
+
+        return result.toList()
+    }
+
+    private fun copyFolderPath(context: Context, entity: DownloadEntity): FileActionResult {
+        copy(context, locationLabel(context, entity))
+        return FileActionResult.Copied
     }
 
     fun share(context: Context, entity: DownloadEntity): FileActionResult {
         val uri = fileUri(context, entity) ?: return FileActionResult.Missing
-        if (!exists(context, entity)) return FileActionResult.Missing
+        val path = entity.localPath.orEmpty()
+        if (!path.startsWith("content:") && !File(path).exists()) return FileActionResult.Missing
         val mime = entity.mimeType ?: StorageMime.forName(entity.fileName)
 
         val intent = Intent(Intent.ACTION_SEND)

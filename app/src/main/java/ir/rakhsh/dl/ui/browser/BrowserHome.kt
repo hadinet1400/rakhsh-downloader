@@ -207,7 +207,9 @@ private fun SearchHero(
     onPaste: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val gradient = Brush.linearGradient(listOf(scheme.primary, scheme.tertiary))
+    val gradient = Brush.linearGradient(
+        listOf(scheme.primary, androidx.compose.ui.graphics.lerp(scheme.primary, Color.Black, 0.32f)),
+    )
 
     Column(
         modifier = Modifier

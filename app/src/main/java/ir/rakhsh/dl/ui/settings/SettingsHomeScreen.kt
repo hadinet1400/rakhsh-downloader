@@ -283,7 +283,11 @@ private fun IdentityHeader() {
                 Brush.linearGradient(
                     listOf(
                         MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.tertiary,
+                        androidx.compose.ui.graphics.lerp(
+                            MaterialTheme.colorScheme.primary,
+                            Color.Black,
+                            0.32f,
+                        ),
                     ),
                 ),
             )

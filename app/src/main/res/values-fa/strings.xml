@@ -413,4 +413,5 @@
     <string name="open_with">باز کردن با…</string>
     <string name="file_missing">فایل پیدا نشد؛ ممکن است پاک شده باشد.</string>
     <string name="file_no_app">برنامه‌ای برای باز کردن این فایل نصب نیست.</string>
+    <string name="folder_path_copied">مسیر پوشه کپی شد؛ در فایل‌منیجر بچسبان</string>
 </resources>

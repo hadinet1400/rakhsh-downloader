@@ -59,8 +59,10 @@ fun HeroHeader(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // One hue, two depths: the calm blue header a download manager reads best with.
+    val deep = androidx.compose.ui.graphics.lerp(scheme.primary, Color.Black, 0.32f)
     val gradient = Brush.linearGradient(
-        colors = listOf(scheme.primary, scheme.tertiary),
+        colors = listOf(scheme.primary, deep),
     )
 
     val busy = activeCount > 0 || waitingForSchedule
