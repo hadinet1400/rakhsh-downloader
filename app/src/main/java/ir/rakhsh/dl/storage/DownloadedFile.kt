@@ -47,7 +47,7 @@ object FileActions {
             FileAction.OPEN_WITH -> open(context, entity, chooser = true)
             FileAction.SHOW_IN_FOLDER -> showInFolder(context, entity)
             FileAction.SHARE -> share(context, entity)
-            FileAction.COPY_PATH -> copy(context, entity.locationLabel(context))
+            FileAction.COPY_PATH -> copy(context, locationLabel(context, entity))
             FileAction.COPY_LINK -> copy(context, entity.url)
         }
     }
