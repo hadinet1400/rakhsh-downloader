@@ -10,6 +10,7 @@ import ir.rakhsh.dl.data.model.DownloadRequest
 import ir.rakhsh.dl.data.model.DownloadStatus
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.prefs.SortOrder
+import ir.rakhsh.dl.engine.FinishedDownload
 import ir.rakhsh.dl.storage.FileAction
 import ir.rakhsh.dl.storage.FileActions
 import ir.rakhsh.dl.storage.FileActionResult
@@ -73,6 +74,10 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
     /** A short sentence shown in the snackbar; null clears it. */
     private val _message = MutableStateFlow<Int?>(null)
     val message: StateFlow<Int?> = _message
+
+    /** The newest finished download, shown as an in-app banner with an open action. */
+    private val _justFinished = MutableStateFlow<FinishedDownload?>(null)
+    val justFinished: StateFlow<FinishedDownload?> = _justFinished
 
     private val rowsAndParts = combine(
         container.dao.observeAll(),
@@ -228,11 +233,25 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
         _message.value = null
     }
 
+    fun dismissFinished() {
+        _justFinished.value = null
+    }
+
+    init {
+        // The system notification is easy to miss while the app is open, so the list also
+        // says "downloaded" and offers to open the file straight away.
+        viewModelScope.launch {
+            container.manager.completed.collect { _justFinished.value = it }
+        }
+    }
+
     /**
      * Runs the same file action the detail page uses, then reports the outcome once.
      * Nothing is printed to the log: the user either sees the file or a sentence saying why.
      */
     private fun performFileAction(id: Long, action: FileAction) = viewModelScope.launch {
+        // The row menu is still closing; give it a beat so the launch is not swallowed.
+        kotlinx.coroutines.delay(180)
         val entity = container.dao.getById(id) ?: return@launch
         _message.value = when (FileActions.perform(container.context, entity, action)) {
             is FileActionResult.Done -> null

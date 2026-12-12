@@ -103,6 +103,7 @@ fun DownloadsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val undo by viewModel.undo.collectAsStateWithLifecycle()
     val messageRes by viewModel.message.collectAsStateWithLifecycle()
+    val finished by viewModel.justFinished.collectAsStateWithLifecycle()
 
     var searchActive by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -128,6 +129,22 @@ fun DownloadsScreen(
     BackHandler(enabled = selectionMode) {
         selectionMode = false
         selection.clear()
+    }
+
+    val openLabel = stringResource(R.string.action_open)
+
+    // The system notification lives at the top of the screen and is easy to miss, so a
+    // finished download also shows up here with a one-tap open.
+    LaunchedEffect(finished) {
+        val done = finished ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(
+            message = context.getString(R.string.toast_finished, done.fileName),
+            actionLabel = openLabel,
+            withDismissAction = true,
+            duration = androidx.compose.material3.SnackbarDuration.Long,
+        )
+        viewModel.dismissFinished()
+        if (result == SnackbarResult.ActionPerformed) viewModel.openFile(done.id)
     }
 
     LaunchedEffect(messageRes) {

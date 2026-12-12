@@ -108,6 +108,9 @@ fun DetailScreen(
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
     var showFileActions by remember { mutableStateOf(false) }
+    // An action tapped in the sheet waits until the sheet is gone: a few ROMs swallow an
+    // activity start that happens while a dialog window is still closing.
+    var pendingAction by remember { mutableStateOf<FileAction?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val missingText = stringResource(R.string.file_missing)
@@ -122,6 +125,13 @@ fun DetailScreen(
             is FileActionResult.NoApp -> scope.launch { snackbar.showSnackbar(noAppText) }
             is FileActionResult.Copied -> scope.launch { snackbar.showSnackbar(copiedText) }
         }
+    }
+
+    LaunchedEffect(pendingAction) {
+        val action = pendingAction ?: return@LaunchedEffect
+        pendingAction = null
+        kotlinx.coroutines.delay(220)
+        runFileAction(action)
     }
     var history by remember { mutableStateOf(listOf<Float>()) }
 
@@ -415,7 +425,7 @@ fun DetailScreen(
             locationLabel = FileActions.locationLabel(context, entity!!),
             onAction = { action ->
                 showFileActions = false
-                runFileAction(action)
+                pendingAction = action
             },
             onDismiss = { showFileActions = false },
         )

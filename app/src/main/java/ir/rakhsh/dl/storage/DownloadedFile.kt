@@ -57,75 +57,188 @@ object FileActions {
 
     // ---- opening ----------------------------------------------------------
 
+    /**
+     * Hands the file to whatever app claims it.
+     *
+     * A MediaStore content URI is the normal route, but a few launchers (and the package
+     * installer on some ROMs) only accept a FileProvider URI, so both are tried before the
+     * user is told nothing could open it. The chooser is the last resort: it at least lets
+     * them pick an app that will take the file.
+     */
     fun open(context: Context, entity: DownloadEntity, chooser: Boolean): FileActionResult {
-        val uri = fileUri(context, entity) ?: return FileActionResult.Missing
-        // Content URIs are validated by the receiving app; only plain paths need a stat here.
-        val path = entity.localPath.orEmpty()
-        if (!path.startsWith("content:") && !File(path).exists()) return FileActionResult.Missing
+        val mime = entity.mimeType?.takeIf { it.isNotBlank() }
+            ?: StorageMime.forName(entity.fileName)
 
-        val mime = entity.mimeType ?: StorageMime.forName(entity.fileName)
-        val view = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, mime)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-
-        return try {
-            if (chooser) {
-                context.startActivity(
-                    Intent.createChooser(view, context.getString(ir.rakhsh.dl.R.string.open_with))
-                        .newTaskIfNeeded(context),
-                )
-            } else {
-                context.startActivity(view.newTaskIfNeeded(context))
-            }
-            FileActionResult.Done
-        } catch (_: ActivityNotFoundException) {
-            // No app claims this type; the chooser at least lets the user pick a browser etc.
-            if (!chooser) return open(context, entity, chooser = true)
-            FileActionResult.NoApp
-        } catch (_: SecurityException) {
-            FileActionResult.Missing
+        val targets = buildList {
+            fileUri(context, entity)?.let { add(it) }
+            // The same bytes through our own provider, for receivers that reject media URIs.
+            providerUri(context, entity)?.let { add(it) }
         }
+        if (targets.isEmpty()) return FileActionResult.Missing
+
+        for (uri in targets) {
+            val view = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, mime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+            if (!chooser && !context.canHandle(view)) continue
+            val launched = launch(context, if (chooser) chooserOf(context, view) else view)
+            if (launched) return FileActionResult.Done
+        }
+
+        // Nothing claimed the type. A chooser still lets the user pick something.
+        if (!chooser) {
+            val uri = targets.first()
+            val view = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, mime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (launch(context, chooserOf(context, view))) return FileActionResult.Done
+        }
+
+        return FileActionResult.NoApp
     }
 
     /**
-     * Opens the folder that holds the file in whatever file manager the phone ships with.
+     * Opens the folder that holds the file.
      *
-     * There is no single intent that every launcher understands, so the same folder is tried
-     * as a tree, as a document, and as the app's own SAF grant in turn. Only when all of them
-     * fail does the path go to the clipboard, which is still better than a dead button.
+     * Android has no single "reveal in folder" intent, so four shapes are tried in order of
+     * how well they land on a real file manager: the folder as a document, the system picker
+     * pointed at that folder, the same folder through the file managers that publish their
+     * own browse action, and finally copying the path so the user can paste it.
      */
     fun showInFolder(context: Context, entity: DownloadEntity): FileActionResult {
-        val candidates = folderCandidates(context, entity)
-        if (candidates.isEmpty()) return copyFolderPath(context, entity)
+        val folder = folderDocumentUri(context, entity)
+        val absolute = absolutePath(context, entity)
 
-        for (uri in candidates) {
-            val opened = runCatching {
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(uri, DIRECTORY_MIME)
-                        .addFlags(
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION or
-                                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
-                        )
-                        .newTaskIfNeeded(context),
+        // 1. DocumentsUI / Files by Google: a folder URI with the directory type.
+        if (folder != null) {
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(folder, DIRECTORY_MIME)
+                .addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
                 )
-            }.isSuccess
-            if (opened) return FileActionResult.Done
+            if (launch(context, intent)) return FileActionResult.Done
 
-            // Some file managers refuse directory URIs but accept a plain file URI hint.
-            val viaFile = runCatching {
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(uri, DIRECTORY_MIME)
-                        .putExtra("android.provider.extra.INITIAL_URI", uri)
-                        .newTaskIfNeeded(context),
-                )
-            }.isSuccess
-            if (viaFile) return FileActionResult.Done
+            // 2. The standard storage picker, opened at the folder instead of its root.
+            val picker = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*")
+                .putExtra(DocumentsContract.EXTRA_INITIAL_URI, folder)
+            if (launch(context, picker)) return FileActionResult.Done
+        }
+
+        // 3. File managers that accept an absolute path in their own browse action.
+        if (absolute != null) {
+            for (intent in pathBrowsers(absolute)) {
+                if (launch(context, intent)) return FileActionResult.Done
+            }
         }
 
         return copyFolderPath(context, entity)
+    }
+
+    /** Browse intents published by the file managers people actually install. */
+    private fun pathBrowsers(path: String): List<Intent> {
+        val parent = File(path).parent ?: path
+        return listOf(
+            Intent("com.mixplorer.ACTION_OPEN_FOLDER").putExtra("path", parent),
+            Intent("nextapp.fx.action.BROWSE").putExtra("nextapp.fx.extra.PATH", parent),
+            Intent("com.amaze.filemanager.OPEN_FOLDER").putExtra("path", parent),
+        )
+    }
+
+    private fun chooserOf(context: Context, target: Intent): Intent =
+        Intent.createChooser(target, context.getString(ir.rakhsh.dl.R.string.open_with))
+
+    /** True when an activity can actually take this intent; Android 11+ needs the queries block. */
+    private fun Context.canHandle(intent: Intent): Boolean =
+        runCatching { packageManager.queryIntentActivities(intent, 0).isNotEmpty() }
+            .getOrDefault(false)
+
+    private fun launch(context: Context, intent: Intent): Boolean = runCatching {
+        context.startActivity(intent.newTaskIfNeeded(context))
+        true
+    }.getOrDefault(false)
+
+    /** Our own provider URI for the real file, used when a receiver refuses the media URI. */
+    fun providerUriFor(context: Context, entity: DownloadEntity): Uri? = providerUri(context, entity)
+
+    /** Our own provider URI for the real file, used when a receiver refuses the media URI. */
+    private fun providerUri(context: Context, entity: DownloadEntity): Uri? {
+        val file = realFile(context, entity) ?: return null
+        return runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        }.getOrNull()
+    }
+
+    /**
+     * The file on disk, resolved from the MediaStore row when the row only has a content URI.
+     * Callers treat a null as "not reachable", never as "does not exist".
+     */
+    fun realFile(context: Context, entity: DownloadEntity): File? {
+        val path = entity.localPath ?: return null
+        if (!path.startsWith("content:")) return File(path).takeIf { it.exists() }
+
+        val uri = runCatching { Uri.parse(path) }.getOrNull() ?: return null
+        val relative = relativePathOf(context, uri) ?: return null
+        val name = displayNameOf(context, uri) ?: entity.fileName
+        val folder = File(android.os.Environment.getExternalStorageDirectory(), relative.trimEnd('/'))
+        return File(folder, name).takeIf { it.exists() }
+    }
+
+    /** The absolute path for file managers that want one, resolved through MediaStore. */
+    fun absolutePath(context: Context, entity: DownloadEntity): String? {
+        val path = entity.localPath ?: return null
+        if (!path.startsWith("content:")) return path
+        return realFile(context, entity)?.absolutePath
+    }
+
+    private fun displayNameOf(context: Context, uri: Uri): String? = runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index) else null
+            } else {
+                null
+            }
+        }
+    }.getOrNull()
+
+    /** The file's own folder as a document URI, whichever storage shape it came from. */
+    fun folderDocumentUri(context: Context, entity: DownloadEntity): Uri? {
+        val tree = entity.treeUri
+        if (!tree.isNullOrBlank()) {
+            val treeUri = runCatching { Uri.parse(tree) }.getOrNull()
+            val docId = entity.treePath
+                ?.let { runCatching { DocumentsContract.getDocumentId(Uri.parse(it)) }.getOrNull() }
+                ?: treeUri?.let { runCatching { DocumentsContract.getTreeDocumentId(it) }.getOrNull() }
+            if (treeUri != null && docId != null) {
+                return runCatching {
+                    DocumentsContract.buildDocumentUriUsingTree(treeUri, parentDocumentId(docId))
+                }.getOrNull()
+            }
+        }
+
+        val path = entity.localPath ?: return null
+        val relative = if (path.startsWith("content:")) {
+            relativePathOf(context, Uri.parse(path))
+        } else {
+            runCatching {
+                val root = android.os.Environment.getExternalStorageDirectory()
+                File(path).parentFile?.relativeTo(root)?.path
+            }.getOrNull()
+        }
+
+        val docId = folderDocumentId(relative.orEmpty()) ?: return null
+        return runCatching {
+            DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, docId)
+        }.getOrNull()
     }
 
     /** Every URI shape that might point at the file's folder, most specific first. */
@@ -386,8 +499,23 @@ fun buildOpenFileIntent(context: Context, location: String, mimeType: String?, o
         mimeType = mimeType,
         localPath = location,
     )
-    val uri = FileActions.fileUri(context, entity) ?: return null
+    // The media URI is the normal route, but a stale row or a picky receiver needs the file
+    // itself; the readable one wins.
+    val uri = listOfNotNull(
+        FileActions.fileUri(context, entity),
+        FileActions.providerUriFor(context, entity),
+    ).firstOrNull { candidate -> context.readable(candidate) } ?: return null
+
     return Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, mimeType ?: FileActions.StorageMime.forName(entity.fileName))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
 }
+
+/** True when this URI can actually be opened for reading by us right now. */
+internal fun Context.readable(uri: Uri): Boolean = runCatching {
+    if (uri.scheme == "file") {
+        File(uri.path.orEmpty()).exists()
+    } else {
+        contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
+    }
+}.getOrDefault(false)

@@ -33,8 +33,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -78,6 +81,13 @@ class DownloadManager(
 
     private val _pausedAll = MutableStateFlow(false)
     val pausedAll: StateFlow<Boolean> = _pausedAll.asStateFlow()
+
+    /**
+     * Fires once per finished download. The system notification is easy to miss while the
+     * app is open, so the list also shows a banner with an open action.
+     */
+    private val _completed = MutableSharedFlow<FinishedDownload>(extraBufferCapacity = 8)
+    val completed: SharedFlow<FinishedDownload> = _completed.asSharedFlow()
 
     /** True when a schedule window is currently blocking the queue. */
     private val _waitingForSchedule = MutableStateFlow(false)
@@ -438,6 +448,7 @@ class DownloadManager(
                 mimeType = entity.mimeType,
                 openFile = config.openAfterComplete,
             )
+            _completed.tryEmit(FinishedDownload(entity.id, entity.fileName, result.totalBytes))
         } catch (cancelled: CancellationException) {
             val parts = latestParts[entity.id]
             withContext(NonCancellable) {
@@ -557,6 +568,7 @@ class DownloadManager(
                 mimeType = mime,
                 openFile = config.openAfterComplete,
             )
+            _completed.tryEmit(FinishedDownload(entity.id, handle.fileName, handle.target.size()))
         } finally {
             // The merged copy lives in cache; leaving it behind would grow the cache forever.
             merged.parentFile?.deleteRecursively()
@@ -568,3 +580,10 @@ class DownloadManager(
         const val SCHEDULE_TICK_MS = 60_000L
     }
 }
+
+/** A download that just finished, used by the in-app banner. */
+data class FinishedDownload(
+    val id: Long,
+    val fileName: String,
+    val size: Long,
+)
