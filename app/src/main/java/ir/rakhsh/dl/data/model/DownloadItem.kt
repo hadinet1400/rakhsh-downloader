@@ -80,4 +80,12 @@ data class DownloadRequest(
     val speedLimitKbps: Int = 0,
     /** Optional SAF tree to write into instead of the default Downloads folder. */
     val treeUri: String? = null,
+    /**
+     * What the add form already learned about the link. Passing it here saves a second and
+     * a third round trip: the queue does not ask the server again just to start.
+     */
+    val knownLength: Long = -1,
+    val knownRanges: Boolean = false,
+    val knownEtag: String? = null,
+    val knownLastModified: String? = null,
 )

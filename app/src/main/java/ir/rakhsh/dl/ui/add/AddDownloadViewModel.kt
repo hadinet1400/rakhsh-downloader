@@ -57,7 +57,11 @@ class AddDownloadViewModel(private val container: AppContainer) : ViewModel() {
         }
 
         job = viewModelScope.launch {
-            _inspection.value = LinkInspection(inspecting = true)
+            // Show the name the URL itself suggests right away, then refine it with the answer.
+            _inspection.value = LinkInspection(
+                inspecting = true,
+                fileName = fileNameFromUrl(url),
+            )
             _duplicate.value = runCatching { container.dao.countByUrl(url) > 0 }.getOrDefault(false)
             val settings = container.settings.settings.first()
             val result = runCatching { container.probe.probe(url, settings.userAgent) }
@@ -96,6 +100,11 @@ class AddDownloadViewModel(private val container: AppContainer) : ViewModel() {
         val links = extractLinks(raw)
         if (links.isEmpty()) return 0
 
+        // What the form already learned about the first link travels with the request, so the
+        // queue does not ask the server the same questions again.
+        val known = _inspection.value
+        val hasKnown = known.hasResult && links.size == 1
+
         viewModelScope.launch {
             links.forEachIndexed { index, link ->
                 val isFirst = index == 0
@@ -104,8 +113,11 @@ class AddDownloadViewModel(private val container: AppContainer) : ViewModel() {
                         url = link,
                         fileName = if (isFirst) name?.trim()?.takeIf { it.isNotEmpty() } else null,
                         category = if (isFirst) category else Category.OTHER,
+                        mimeType = if (isFirst && hasKnown) known.mimeType else null,
                         priority = if (priority && isFirst) 1 else 0,
                         speedLimitKbps = speedLimitKbps,
+                        knownLength = if (isFirst && hasKnown) known.sizeBytes else -1,
+                        knownRanges = if (isFirst && hasKnown) known.resumeSupported else false,
                     ),
                 )
             }

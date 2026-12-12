@@ -53,7 +53,8 @@ data class AppSettings(
     val confirmDelete: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accent: AccentColor = AccentColor.BRAND,
-    val dynamicColor: Boolean = true,
+    /** Off by default: the brand palette is the design, wallpaper colours are opt-in. */
+    val dynamicColor: Boolean = false,
     val amoled: Boolean = false,
     val notifyProgress: Boolean = true,
     val vibrate: Boolean = true,
@@ -106,7 +107,8 @@ class SettingsRepository(private val context: Context) {
         val CONFIRM_DELETE = booleanPreferencesKey("confirm_delete")
         val THEME = stringPreferencesKey("theme")
         val ACCENT = stringPreferencesKey("accent")
-        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        // v2 so a stored "true" from older builds does not keep overriding the palette.
+        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color_v2")
         val AMOLED = booleanPreferencesKey("amoled")
         val NOTIFY = booleanPreferencesKey("notify_progress")
         val VIBRATE = booleanPreferencesKey("vibrate")
@@ -145,7 +147,7 @@ class SettingsRepository(private val context: Context) {
                 confirmDelete = p[Keys.CONFIRM_DELETE] ?: true,
                 themeMode = enumOf(p[Keys.THEME], ThemeMode.SYSTEM),
                 accent = enumOf(p[Keys.ACCENT], AccentColor.BRAND),
-                dynamicColor = p[Keys.DYNAMIC_COLOR] ?: true,
+                dynamicColor = p[Keys.DYNAMIC_COLOR] ?: false,
                 amoled = p[Keys.AMOLED] ?: false,
                 notifyProgress = p[Keys.NOTIFY] ?: true,
                 vibrate = p[Keys.VIBRATE] ?: true,

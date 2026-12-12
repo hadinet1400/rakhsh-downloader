@@ -83,6 +83,7 @@ import ir.rakhsh.dl.data.prefs.SortOrder
 import ir.rakhsh.dl.ui.components.CategoryColors
 import ir.rakhsh.dl.ui.components.DownloadRow
 import ir.rakhsh.dl.ui.components.HeroHeader
+import ir.rakhsh.dl.ui.components.IconTile
 import ir.rakhsh.dl.ui.components.EmptyState
 import ir.rakhsh.dl.util.extractFirstUrl
 import ir.rakhsh.dl.util.formatSpeed
@@ -248,22 +249,37 @@ fun DownloadsScreen(
             } else {
                 TopAppBar(
                     title = {
-                        Column {
-                            Text(
-                                text = stringResource(R.string.tab_downloads),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold,
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconTile(
+                                icon = Icons.Filled.Download,
+                                tint = MaterialTheme.colorScheme.primary,
+                                size = 36.dp,
                             )
-                            if (state.activeCount > 0) {
+                            Spacer(Modifier.width(10.dp))
+                            Column {
                                 Text(
-                                    text = buildString {
-                                        append(stringResource(R.string.notif_summary_title, state.activeCount))
-                                        if (state.totalSpeed > 0) {
-                                            append(" · ")
-                                            append(formatSpeed(state.totalSpeed))
+                                    text = stringResource(R.string.app_name),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = if (state.activeCount > 0) {
+                                        buildString {
+                                            append(
+                                                stringResource(
+                                                    R.string.notif_summary_title,
+                                                    state.activeCount,
+                                                ),
+                                            )
+                                            if (state.totalSpeed > 0) {
+                                                append(" · ")
+                                                append(formatSpeed(state.totalSpeed))
+                                            }
                                         }
+                                    } else {
+                                        stringResource(R.string.tab_downloads)
                                     },
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -602,6 +618,19 @@ private fun FilterRow(
             FilterChip(
                 selected = selected == filter,
                 onClick = { onSelect(filter) },
+                shape = CircleShape,
+                colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                border = androidx.compose.material3.FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selected == filter,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    selectedBorderColor = MaterialTheme.colorScheme.primaryContainer,
+                ),
                 label = {
                     Text(
                         text = if (count > 0) {

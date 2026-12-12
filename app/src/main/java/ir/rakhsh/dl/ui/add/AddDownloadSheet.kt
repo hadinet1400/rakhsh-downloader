@@ -95,7 +95,14 @@ fun AddDownloadSheet(
         }
     }
 
-    // Fill fields from the server answer unless the user already typed their own value.
+    // The name is known from the URL alone, so it appears before the server answers.
+    LaunchedEffect(inspection.fileName) {
+        val guessed = inspection.fileName ?: return@LaunchedEffect
+        if (!nameEdited && name.isBlank()) name = guessed
+        if (!categoryEdited) category = viewModel.guessCategory(guessed)
+    }
+
+    // The server answer can still correct the name, size and category.
     LaunchedEffect(inspection) {
         if (!inspection.hasResult) return@LaunchedEffect
         if (!nameEdited) {

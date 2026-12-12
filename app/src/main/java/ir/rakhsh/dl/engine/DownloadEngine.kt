@@ -75,7 +75,21 @@ class DownloadEngine(
     ): EngineResult {
         callbacks.onStatus(DownloadStatus.CONNECTING)
 
-        val probed = probe.probe(entity.url, config.userAgent)
+        // A fresh row that the add form already measured needs no second round trip; a
+        // resume always asks again so a changed file is caught before appending to it.
+        val reuseKnown = savedParts.isEmpty() && entity.totalBytes > 0 && entity.localPath == null
+        val probed = if (reuseKnown) {
+            ProbeResult(
+                length = entity.totalBytes,
+                ranges = entity.supportsRanges,
+                etag = entity.etag,
+                lastModified = entity.lastModified,
+                mimeType = entity.mimeType,
+                fileName = entity.fileName,
+            )
+        } else {
+            probe.probe(entity.url, config.userAgent)
+        }
         val total = probed.length.takeIf { it > 0 } ?: entity.totalBytes
         if (total <= 0) throw IOException("The server did not report a file size")
 
@@ -346,6 +360,6 @@ class DownloadEngine(
     private companion object {
         const val MIN_BUFFER = 16 * 1024
         const val MAX_BUFFER = 512 * 1024
-        const val PROGRESS_INTERVAL_MS = 500L
+        const val PROGRESS_INTERVAL_MS = 300L
     }
 }

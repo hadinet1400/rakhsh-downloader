@@ -122,7 +122,13 @@ class DownloadManager(
         val treeUri = request.treeUri ?: runCatching {
             settings.settings.first().downloadTreeUri.takeIf { it.isNotBlank() }
         }.getOrNull()
-        val probed = runCatching { probe.probe(request.url, config.userAgent) }.getOrNull()
+        // The form usually answered these questions already; only ask again when it did not.
+        val known = request.knownLength > 0
+        val probed = if (known) {
+            null
+        } else {
+            runCatching { probe.probe(request.url, config.userAgent) }.getOrNull()
+        }
 
         val name = request.fileName?.takeIf { it.isNotBlank() }
             ?: probed?.fileName
@@ -135,10 +141,10 @@ class DownloadManager(
                 url = request.url,
                 fileName = name,
                 mimeType = request.mimeType ?: probed?.mimeType,
-                totalBytes = probed?.length ?: -1,
-                etag = probed?.etag,
-                lastModified = probed?.lastModified,
-                supportsRanges = probed?.ranges ?: false,
+                totalBytes = if (known) request.knownLength else probed?.length ?: -1,
+                etag = if (known) request.knownEtag else probed?.etag,
+                lastModified = if (known) request.knownLastModified else probed?.lastModified,
+                supportsRanges = if (known) request.knownRanges else probed?.ranges ?: false,
                 category = category,
                 status = DownloadStatus.QUEUED,
                 priority = request.priority,
