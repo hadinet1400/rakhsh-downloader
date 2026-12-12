@@ -50,12 +50,15 @@ import kotlinx.coroutines.launch
  * the phone unless the user asks for it — and offers the same text for copying into the
  * store listing.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PrivacyPolicyScreen(onBack: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val copied = stringResource(R.string.privacy_copied)
+    val appName = stringResource(R.string.app_name)
+    val policyText = remember(appName) { buildPolicyText(appName) }
 
     val sections = listOf(
         Triple(
@@ -180,9 +183,7 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
             item {
                 OutlinedButton(
                     onClick = {
-                        clipboard.setText(
-                            AnnotatedString(buildPolicyText(stringResource(R.string.app_name))),
-                        )
+                        clipboard.setText(AnnotatedString(policyText))
                         scope.launch { snackbar.showSnackbar(copied) }
                     },
                     modifier = Modifier.fillMaxWidth(),
