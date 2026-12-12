@@ -60,6 +60,7 @@ import ir.rakhsh.dl.ui.settings.NetworkSettingsScreen
 import ir.rakhsh.dl.ui.settings.NotificationsSettingsScreen
 import ir.rakhsh.dl.ui.settings.ScheduleSettingsScreen
 import ir.rakhsh.dl.ui.settings.SettingsHomeScreen
+import ir.rakhsh.dl.ui.settings.PrivacyPolicyScreen
 import ir.rakhsh.dl.ui.settings.SecuritySettingsScreen
 import ir.rakhsh.dl.ui.settings.SettingsRoutes
 import ir.rakhsh.dl.ui.settings.StorageSettingsScreen
@@ -105,11 +106,27 @@ fun RakhshNavHost(container: AppContainer) {
         container.settings.setNotificationAsked(true)
     }
 
+    val locked by container.lock.locked.collectAsStateWithLifecycle()
+
     LaunchedEffect(inbox) {
         val link = inbox ?: return@LaunchedEffect
+        container.shareInbox.value = null
+        // A shared link is data too: while the lock is armed it waits instead of showing.
+        if (container.lock.locked.value) {
+            container.lock.holdLink(link)
+            return@LaunchedEffect
+        }
         pendingUrl = link
         showAddSheet = true
-        container.shareInbox.value = null
+    }
+
+    // Once the lock opens, whatever arrived meanwhile is offered normally.
+    LaunchedEffect(locked) {
+        if (locked) return@LaunchedEffect
+        val held = container.lock.releaseLinks()
+        if (held.isEmpty()) return@LaunchedEffect
+        pendingUrl = held.first()
+        showAddSheet = true
     }
 
     val showBottomBar = currentRoute in setOf(
@@ -251,6 +268,10 @@ fun RakhshNavHost(container: AppContainer) {
 
             composable(SettingsRoutes.SECURITY) {
                 SecuritySettingsScreen(container, onBack = { navController.popBackStack() })
+            }
+
+            composable(SettingsRoutes.PRIVACY) {
+                PrivacyPolicyScreen(onBack = { navController.popBackStack() })
             }
 
             composable(

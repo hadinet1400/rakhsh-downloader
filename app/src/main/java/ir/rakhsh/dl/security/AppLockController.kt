@@ -20,6 +20,26 @@ class AppLockController(context: Context) {
     private var leftAt = 0L
     private var wasPaused = false
 
+    /**
+     * Links handed over from other apps wait here while the app is locked. Without this, a
+     * share intent would open the add sheet on top of the lock screen and show the URL, the
+     * file name and the folder to anyone holding the phone.
+     */
+    private val _heldLinks = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
+    val heldLinks: kotlinx.coroutines.flow.StateFlow<List<String>> = _heldLinks
+
+    fun holdLink(link: String) {
+        _heldLinks.value = _heldLinks.value + link
+    }
+
+    /** Returns the held links once and clears them; empty while still locked. */
+    fun releaseLinks(): List<String> {
+        if (_locked.value) return emptyList()
+        val links = _heldLinks.value
+        _heldLinks.value = emptyList()
+        return links
+    }
+
     fun lock() {
         if (store.settings.lockEnabled) _locked.value = true
     }

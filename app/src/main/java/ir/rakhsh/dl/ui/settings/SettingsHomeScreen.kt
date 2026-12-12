@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Wifi
@@ -73,6 +74,7 @@ object SettingsRoutes {
     const val BACKUP = "settings/backup"
     const val ABOUT = "settings/about"
     const val SECURITY = "settings/security"
+    const val PRIVACY = "settings/privacy"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -193,6 +195,14 @@ fun SettingsHomeScreen(
                     summary = stringResource(R.string.menu_backup_summary),
                     icon = Icons.Filled.CloudUpload, tint = Color(0xFF16A34A),
                     onClick = { onOpen(SettingsRoutes.BACKUP) },
+                )
+            }
+            item {
+                MenuRow(
+                    title = stringResource(R.string.section_privacy_policy),
+                    summary = stringResource(R.string.menu_privacy_summary),
+                    icon = Icons.Filled.Policy, tint = Color(0xFF7C3AED),
+                    onClick = { onOpen(SettingsRoutes.PRIVACY) },
                 )
             }
             item {
