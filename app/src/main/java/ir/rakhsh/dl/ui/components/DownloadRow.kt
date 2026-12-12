@@ -360,7 +360,7 @@ private fun SelectionMark(selected: Boolean) {
 }
 
 @Composable
-private fun MenuItem(label: String, onClick: () -> Unit, destructive: Boolean = false) {
+private fun MenuItem(label: String, destructive: Boolean = false, onClick: () -> Unit) {
     DropdownMenuItem(
         text = {
             Text(
