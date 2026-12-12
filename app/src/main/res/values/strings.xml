@@ -440,8 +440,5 @@
     <string name="privacy_s4_body">Internet to download, network state for the Wi-Fi-only mode, foreground service to keep downloading in the background, notifications for progress, wake lock to stop the phone sleeping mid-download, boot permission to resume the queue, and biometrics for the app lock.</string>
     <string name="privacy_s5_title">Security</string>
     <string name="privacy_s5_body">The app-lock PIN is stored only as a hash, never as the digits themselves. Files stay in the phone\'s Downloads folder and are never uploaded anywhere.</string>
-    <string name="privacy_copy">Copy text for publishing</string>
-    <string name="privacy_copied">Privacy text copied</string>
-    <string name="privacy_footer">Paste this text into the Myket or Bazaar listing and into the privacy policy URL there.</string>
     <string name="menu_privacy_summary">What data is collected and where it goes</string>
 </resources>

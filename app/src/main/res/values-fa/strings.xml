@@ -427,7 +427,7 @@
     <string name="delete_bulk_body">%1$d دانلود انتخاب شده. فقط از فهرست حذف شوند یا فایل‌ها هم پاک شوند؟</string>
     <string name="section_privacy_policy">حریم خصوصی</string>
     <string name="privacy_title">سیاست حریم خصوصی رخش</string>
-    <string name="privacy_updated">آخرین به‌روزرسانی: آذر ۱۴۰۴</string>
+    <string name="privacy_updated">آخرین به‌روزرسانی: آذر ۱۴۰۵</string>
     <string name="privacy_intro">رخش هیچ اطلاعاتی از تو جمع نمی‌کند. نه حساب می‌خواهد، نه تبلیغ نشان می‌دهد، نه چیزی به سروری می‌فرستد. این صفحه دقیقاً می‌گوید چه چیزی کجا می‌رود.</string>
     <string name="privacy_details">جزئیات</string>
     <string name="privacy_s1_title">چه چیزی جمع نمی‌شود</string>
@@ -440,8 +440,5 @@
     <string name="privacy_s4_body">اینترنت برای دانلود، وضعیت شبکه برای حالت فقط وای‌فای، سرویس پیش‌زمینه برای ادامهٔ دانلود در پس‌زمینه، اعلان برای نمایش پیشرفت، بیدار ماندن برای جلوگیری از خواب گوشی، اجرا پس از راه‌اندازی برای ادامهٔ صف، و اثر انگشت برای قفل برنامه.</string>
     <string name="privacy_s5_title">امنیت</string>
     <string name="privacy_s5_body">رمز قفل برنامه فقط به‌صورت هش ذخیره می‌شود، نه خودِ رقم‌ها. فایل‌ها در پوشهٔ Downloads گوشی می‌مانند و به هیچ جای دیگری فرستاده نمی‌شوند.</string>
-    <string name="privacy_copy">کپی متن برای انتشار</string>
-    <string name="privacy_copied">متن حریم خصوصی کپی شد</string>
-    <string name="privacy_footer">این متن را می‌توانی در صفحهٔ مایکت یا بازار و در آدرس سیاست حریم خصوصی همان‌جا بگذاری.</string>
     <string name="menu_privacy_summary">چه داده‌ای جمع می‌شود و کجا می‌رود</string>
 </resources>
