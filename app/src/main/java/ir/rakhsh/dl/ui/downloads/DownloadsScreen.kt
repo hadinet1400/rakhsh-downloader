@@ -71,6 +71,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,9 +81,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import ir.rakhsh.dl.AppContainer
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.model.Category
+import ir.rakhsh.dl.data.model.DownloadItem
 import ir.rakhsh.dl.data.model.DownloadStatus
 import ir.rakhsh.dl.data.prefs.SortOrder
 import ir.rakhsh.dl.ui.components.CategoryColors
+import ir.rakhsh.dl.ui.components.DeleteDownloadDialog
 import ir.rakhsh.dl.ui.components.DownloadRow
 import ir.rakhsh.dl.ui.components.HeroHeader
 import ir.rakhsh.dl.ui.components.IconTile
@@ -116,7 +119,8 @@ fun DownloadsScreen(
     val clipboard = LocalClipboardManager.current
     val selection = remember { mutableStateListOf<Long>() }
     var selectionMode by remember { mutableStateOf(false) }
-    var pendingDeleteFile by remember { mutableStateOf<Long?>(null) }
+    var pendingDelete by remember { mutableStateOf<DownloadItem?>(null) }
+    var pendingBulkDelete by remember { mutableStateOf<List<Long>?>(null) }
 
     // The free-space figure only changes when a file lands, so keying it on the finished count
     // avoids hitting the file system on every progress tick.
@@ -225,10 +229,7 @@ fun DownloadsScreen(
                         IconButton(
                             enabled = selection.isNotEmpty(),
                             onClick = {
-                                val ids = selection.toList()
-                                ids.forEach { viewModel.delete(it) }
-                                selectionMode = false
-                                selection.clear()
+                                pendingBulkDelete = selection.toList()
                             },
                         ) {
                             Icon(
@@ -521,7 +522,7 @@ fun DownloadsScreen(
                             onResume = { viewModel.resume(item.id) },
                             onRetry = { viewModel.retry(item.id) },
                             onCancel = { viewModel.cancel(item.id) },
-                            onDelete = { viewModel.delete(item.id) },
+                            onDelete = { pendingDelete = item },
                             onRedownload = { viewModel.redownload(item) },
                             onOpenFile = {
                                 if (item.status == DownloadStatus.COMPLETED) {
@@ -529,13 +530,6 @@ fun DownloadsScreen(
                                 }
                             },
                             onShowInFolder = { viewModel.showInFolder(item.id) },
-                            onDeleteWithFile = {
-                                if (state.confirmDelete) {
-                                    pendingDeleteFile = item.id
-                                } else {
-                                    viewModel.deleteWithFile(item.id)
-                                }
-                            },
                             compact = state.compact,
                         )
                     }
@@ -544,21 +538,48 @@ fun DownloadsScreen(
         }
     }
 
-    if (pendingDeleteFile != null) {
+    pendingBulkDelete?.let { ids ->
         AlertDialog(
-            onDismissRequest = { pendingDeleteFile = null },
-            title = { Text(stringResource(R.string.action_delete_file)) },
-            text = { Text(stringResource(R.string.delete_confirm)) },
+            onDismissRequest = { pendingBulkDelete = null },
+            shape = RoundedCornerShape(26.dp),
+            title = { Text(stringResource(R.string.delete_title)) },
+            text = { Text(stringResource(R.string.delete_bulk_body, ids.size)) },
             confirmButton = {
                 TextButton(onClick = {
-                    pendingDeleteFile?.let { viewModel.deleteWithFile(it) }
-                    pendingDeleteFile = null
-                }) { Text(stringResource(R.string.action_delete)) }
+                    ids.forEach { viewModel.delete(it) }
+                    pendingBulkDelete = null
+                    selectionMode = false
+                    selection.clear()
+                }) { Text(stringResource(R.string.delete_row_only)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteFile = null }) {
-                    Text(stringResource(R.string.action_cancel))
+                TextButton(onClick = {
+                    ids.forEach { viewModel.deleteWithFile(it) }
+                    pendingBulkDelete = null
+                    selectionMode = false
+                    selection.clear()
+                }) {
+                    Text(
+                        text = stringResource(R.string.delete_with_file),
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
+            },
+        )
+    }
+
+    pendingDelete?.let { item ->
+        DeleteDownloadDialog(
+            fileName = item.fileName,
+            hasFile = item.status == DownloadStatus.COMPLETED,
+            onDismiss = { pendingDelete = null },
+            onRowOnly = {
+                pendingDelete = null
+                viewModel.delete(item.id)
+            },
+            onWithFile = {
+                pendingDelete = null
+                viewModel.deleteWithFile(item.id)
             },
         )
     }

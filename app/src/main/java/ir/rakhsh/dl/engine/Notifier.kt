@@ -138,6 +138,7 @@ class Notifier(private val context: Context, private val lock: LockStore? = null
         location: String? = null,
         mimeType: String? = null,
         openFile: Boolean = true,
+        downloadId: Long = 0,
     ) {
         if (!canNotify()) return
 
@@ -153,6 +154,18 @@ class Notifier(private val context: Context, private val lock: LockStore? = null
             openTarget,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // A second action reveals the folder without opening the file, which is what people
+        // usually want after a big download they are about to move somewhere else.
+        val showInFolder = PendingIntent.getActivity(
+            context,
+            4,
+            Intent(context, MainActivity::class.java).apply {
+                action = MainActivity.ACTION_SHOW_IN_FOLDER
+                putExtra(MainActivity.EXTRA_DOWNLOAD_ID, downloadId)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         val notification = NotificationCompat.Builder(context, CHANNEL_DONE)
             .setSmallIcon(R.drawable.ic_stat_rakhsh)
             .setContentTitle(
@@ -168,6 +181,15 @@ class Notifier(private val context: Context, private val lock: LockStore? = null
             .setSilent(!sound)
             .setVibrate(if (vibrate) longArrayOf(0, 180) else null)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .apply {
+                if (downloadId > 0) {
+                    addAction(
+                        R.drawable.ic_stat_rakhsh,
+                        context.getString(R.string.action_show_in_folder),
+                        showInFolder,
+                    )
+                }
+            }
             .build()
         runCatching { manager.notify(fileName.hashCode(), notification) }
     }

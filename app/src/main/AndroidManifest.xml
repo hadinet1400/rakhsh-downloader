@@ -110,10 +110,12 @@
                 android:resource="@xml/rakhsh_widget_info" />
         </receiver>
 
+        <!-- Boot and package-replaced broadcasts are system-only; nothing else may wake
+             the queue, so the receiver is not exported. -->
         <receiver
             android:name=".engine.BootReceiver"
             android:enabled="true"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

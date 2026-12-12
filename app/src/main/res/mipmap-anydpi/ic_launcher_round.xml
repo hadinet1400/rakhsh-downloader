@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon for API 24–25, which cannot read the adaptive form: the same teal
+     gradient and download mark, drawn as one vector. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr xmlns:aapt="http://schemas.android.com/aapt" name="android:fillColor">
+            <gradient
+                android:endX="108"
+                android:endY="108"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#12B3A6" android:offset="0" />
+                <item android:color="#0E9F94" android:offset="0.55" />
+                <item android:color="#06736B" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,30.5c1.9,0 3.4,1.5 3.4,3.4v18.6l5.2,-5.2c1.3,-1.3 3.5,-1.3 4.8,0c1.3,1.3 1.3,3.5 0,4.8L55.4,64.1c-1.3,1.3 -3.5,1.3 -4.8,0L38.6,52.1c-1.3,-1.3 -1.3,-3.5 0,-4.8c1.3,-1.3 3.5,-1.3 4.8,0l5.2,5.2V33.9C50.6,32 52.1,30.5 54,30.5z" />
+    <path
+        android:fillAlpha="0.92"
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,68h36c1.7,0 3,1.3 3,3v2c0,1.7 -1.3,3 -3,3H36c-1.7,0 -3,-1.3 -3,-3v-2C33,69.3 34.3,68 36,68z" />
+</vector>

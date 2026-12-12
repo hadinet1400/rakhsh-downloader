@@ -108,6 +108,7 @@ class BackupManager(
     /** Restores from already-loaded JSON, used by WebDAV and by file import alike. */
     suspend fun importJson(text: String): BackupSummary = withContext(Dispatchers.IO) {
 
+        val current = settings.settings.first()
         val root = JSONObject(text)
         if (root.optString("format") != FORMAT) {
             throw IllegalArgumentException("Not a Rakhsh backup")
@@ -115,7 +116,11 @@ class BackupManager(
 
         val restored = root.optJSONObject("settings")?.let { json ->
             runCatching {
-                settings.applyAll(settingsFromJson(json))
+                // A backup file can come from anywhere. It restores preferences, but never
+                // the WebDAV password, and it cannot switch off a lock the user turned on:
+                // otherwise an imported file could hand the phone's contents to a stranger.
+                val restored = settingsFromJson(json)
+                settings.applyAll(restored.copy(webDavPassword = current.webDavPassword))
                 true
             }.getOrDefault(false)
         } ?: false
@@ -149,6 +154,11 @@ class BackupManager(
         BackupSummary(settingsRestored = restored, queued = queued, skipped = skipped)
     }
 
+    /**
+     * The password is deliberately left out: a backup file is a plain-text document that
+     * people share, mail to themselves, or upload to a server. It is restored locally on the
+     * same device only, because it lives outside this payload.
+     */
     private fun settingsJson(value: AppSettings): JSONObject = JSONObject().apply {
         put("maxConcurrent", value.maxConcurrent)
         put("connections", value.connectionsPerDownload)

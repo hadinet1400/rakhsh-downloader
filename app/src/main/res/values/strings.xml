@@ -419,4 +419,10 @@
     <string name="toast_finished">%1$s downloaded</string>
     <string name="kind_file">File</string>
     <string name="finished_header">%1$d finished file(s)</string>
+    <string name="delete_title">Delete download</string>
+    <string name="delete_row_only">Remove from the list only</string>
+    <string name="delete_row_only_desc">The downloaded file stays on your phone.</string>
+    <string name="delete_with_file">Delete the file too</string>
+    <string name="delete_with_file_desc">The row and the file are both erased; this cannot be undone.</string>
+    <string name="delete_bulk_body">%1$d selected download(s). Remove them from the list, or delete the files too?</string>
 </resources>
