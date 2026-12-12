@@ -59,7 +59,7 @@ fun FileActionsSheet(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = locationLabel,
+                    text = fileTypeName(entity.category) + " · " + locationLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

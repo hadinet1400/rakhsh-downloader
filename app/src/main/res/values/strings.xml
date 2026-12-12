@@ -417,4 +417,6 @@
     <string name="settings_group_behaviour">Behaviour</string>
     <string name="settings_group_data">Data and security</string>
     <string name="toast_finished">%1$s downloaded</string>
+    <string name="kind_file">File</string>
+    <string name="finished_header">%1$d finished file(s)</string>
 </resources>

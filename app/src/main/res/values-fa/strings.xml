@@ -417,4 +417,6 @@
     <string name="settings_group_behaviour">رفتار دانلود</string>
     <string name="settings_group_data">داده و امنیت</string>
     <string name="toast_finished">%1$s دانلود شد</string>
+    <string name="kind_file">فایل</string>
+    <string name="finished_header">%1$d فایل تمام‌شده</string>
 </resources>

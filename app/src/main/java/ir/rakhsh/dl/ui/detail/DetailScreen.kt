@@ -83,6 +83,7 @@ import ir.rakhsh.dl.ui.components.SegmentedProgress
 import ir.rakhsh.dl.ui.components.SpeedChart
 import ir.rakhsh.dl.ui.components.FileActionsSheet
 import ir.rakhsh.dl.ui.components.IconTile
+import ir.rakhsh.dl.ui.components.fileTypeName
 import ir.rakhsh.dl.ui.components.errorLabel
 import ir.rakhsh.dl.util.formatBytes
 import ir.rakhsh.dl.util.formatDate
@@ -108,9 +109,6 @@ fun DetailScreen(
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
     var showFileActions by remember { mutableStateOf(false) }
-    // An action tapped in the sheet waits until the sheet is gone: a few ROMs swallow an
-    // activity start that happens while a dialog window is still closing.
-    var pendingAction by remember { mutableStateOf<FileAction?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val missingText = stringResource(R.string.file_missing)
@@ -127,12 +125,6 @@ fun DetailScreen(
         }
     }
 
-    LaunchedEffect(pendingAction) {
-        val action = pendingAction ?: return@LaunchedEffect
-        pendingAction = null
-        kotlinx.coroutines.delay(220)
-        runFileAction(action)
-    }
     var history by remember { mutableStateOf(listOf<Float>()) }
 
     val speed = live?.speedBps ?: 0L
@@ -205,10 +197,16 @@ fun DetailScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = if (status == DownloadStatus.FAILED) {
-                                errorLabel(entity!!.errorMessage)
-                            } else {
-                                statusLabel(status)
+                            text = buildString {
+                                append(fileTypeName(entity!!.category))
+                                append(" · ")
+                                append(
+                                    if (status == DownloadStatus.FAILED) {
+                                        errorLabel(entity!!.errorMessage)
+                                    } else {
+                                        statusLabel(status)
+                                    },
+                                )
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -425,7 +423,13 @@ fun DetailScreen(
             locationLabel = FileActions.locationLabel(context, entity!!),
             onAction = { action ->
                 showFileActions = false
-                pendingAction = action
+                // Wait for the sheet to finish closing before starting another activity:
+                // a few ROMs drop a launch made while a dialog window is still going away.
+                // A launched coroutine is not tied to a state key, so nothing cancels it.
+                scope.launch {
+                    kotlinx.coroutines.delay(260)
+                    runFileAction(action)
+                }
             },
             onDismiss = { showFileActions = false },
         )

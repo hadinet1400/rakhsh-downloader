@@ -41,7 +41,7 @@ data class DownloadsUiState(
     val items: List<DownloadItem> = emptyList(),
     val filter: DownloadFilter = DownloadFilter.ALL,
     /** Finished downloads stay folded away until the user asks for them. */
-    val showCompleted: Boolean = false,
+    val showCompleted: Boolean = true,
     val hiddenCompletedCount: Int = 0,
     val filterCounts: Map<DownloadFilter, Int> = emptyMap(),
     val category: Category? = null,
@@ -66,7 +66,7 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
     private val filter = MutableStateFlow(DownloadFilter.ALL)
     private val query = MutableStateFlow("")
     private val category = MutableStateFlow<Category?>(null)
-    private val showCompleted = MutableStateFlow(false)
+    private val showCompleted = MutableStateFlow(true)
 
     private val _undo = MutableStateFlow<DownloadEntity?>(null)
     val undo: StateFlow<DownloadEntity?> = _undo
@@ -116,7 +116,8 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
             .filter { matchesFilter(it, currentFilter) && matchesQuery(it, currentQuery) }
             .filter { currentCategory == null || it.category == currentCategory }
 
-        // Finished rows are the archive, not the work: they sit at the bottom and stay folded.
+        // Finished files are what the user came to see: they lead the list, open by default.
+        // Only an explicit "hide" folds them away.
         val visible = matching
             .filter {
                 currentFilter != DownloadFilter.ALL ||
@@ -124,7 +125,7 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
                     it.status != DownloadStatus.COMPLETED
             }
             .sortedWith(
-                compareBy<DownloadItem> { it.status == DownloadStatus.COMPLETED }
+                compareByDescending<DownloadItem> { it.status == DownloadStatus.COMPLETED }
                     .then(comparatorFor(settings.sortOrder)),
             )
 

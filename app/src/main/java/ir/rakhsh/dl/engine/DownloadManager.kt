@@ -144,13 +144,15 @@ class DownloadManager(
             ?: probed?.fileName
             ?: fileNameFromUrl(request.url)
             ?: "download-${System.currentTimeMillis()}"
-        val category = request.category.takeUnless { it == Category.OTHER } ?: categoryFor(name)
+        val mime = request.mimeType ?: probed?.mimeType
+        val category = request.category.takeUnless { it == Category.OTHER }
+            ?: categoryFor(name, mime)
 
         val id = dao.insert(
             DownloadEntity(
                 url = request.url,
                 fileName = name,
-                mimeType = request.mimeType ?: probed?.mimeType,
+                mimeType = mime,
                 totalBytes = if (known) request.knownLength else probed?.length ?: -1,
                 etag = if (known) request.knownEtag else probed?.etag,
                 lastModified = if (known) request.knownLastModified else probed?.lastModified,

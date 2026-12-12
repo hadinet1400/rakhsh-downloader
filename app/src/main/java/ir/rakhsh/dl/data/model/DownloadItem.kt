@@ -2,6 +2,7 @@ package ir.rakhsh.dl.data.model
 
 import ir.rakhsh.dl.data.db.DownloadEntity
 import ir.rakhsh.dl.data.db.DownloadPartEntity
+import ir.rakhsh.dl.util.categoryFor
 
 /** A live snapshot the engine publishes while a file is moving. */
 data class LiveProgress(
@@ -48,7 +49,13 @@ data class DownloadItem(
             url = entity.url,
             fileName = entity.fileName,
             status = live?.let { entity.status } ?: entity.status,
-            category = entity.category,
+            // Older rows were filed by extension only; re-check the MIME when it was unsure,
+            // so a video without an extension stops showing up as "other".
+            category = if (entity.category == Category.OTHER) {
+                categoryFor(entity.fileName, entity.mimeType)
+            } else {
+                entity.category
+            },
             downloaded = live?.downloaded ?: entity.downloadedBytes,
             total = live?.total?.takeIf { it > 0 } ?: entity.totalBytes,
             speedBps = live?.speedBps ?: 0L,

@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
@@ -489,6 +490,17 @@ fun DownloadsScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
                     verticalArrangement = Arrangement.spacedBy(if (state.compact) 6.dp else 10.dp),
                 ) {
+                    // The archive control sits above the rows, where the eye starts.
+                    if (state.filter == DownloadFilter.ALL && state.completedCount > 0) {
+                        item(key = "finished-toggle") {
+                            FinishedToggle(
+                                count = state.completedCount,
+                                shown = state.showCompleted,
+                                onClick = viewModel::toggleShowCompleted,
+                            )
+                        }
+                    }
+
                     items(items = state.items, key = { it.id }) { item ->
                         DownloadRow(
                             modifier = Modifier.animateItem(),
@@ -526,16 +538,6 @@ fun DownloadsScreen(
                             },
                             compact = state.compact,
                         )
-                    }
-
-                    if (state.filter == DownloadFilter.ALL && state.completedCount > 0) {
-                        item(key = "finished-toggle") {
-                            FinishedToggle(
-                                count = state.completedCount,
-                                shown = state.showCompleted,
-                                onClick = viewModel::toggleShowCompleted,
-                            )
-                        }
                     }
                 }
             }
@@ -677,23 +679,30 @@ private fun FinishedToggle(count: Int, shown: Boolean, onClick: () -> Unit) {
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
         ) {
             Icon(
-                imageVector = if (shown) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                imageVector = Icons.Filled.CheckCircle,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(10.dp))
             Text(
                 text = if (shown) {
-                    stringResource(R.string.hide_finished)
+                    stringResource(R.string.finished_header, count)
                 } else {
                     stringResource(R.string.show_finished, count)
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = if (shown) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

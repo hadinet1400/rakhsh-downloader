@@ -29,7 +29,47 @@ fun fileNameFromUrl(url: String): String? {
         .takeIf { it.isNotBlank() }
 }
 
-fun categoryFor(fileName: String): Category = when (fileName.substringAfterLast('.', "").lowercase()) {
+/**
+ * What kind of file this is.
+ *
+ * The extension is the fastest signal and wins when it is decisive. When a link has no
+ * extension — `download.php?id=7` — the server's MIME type decides instead, so a video is
+ * still filed as a video.
+ */
+fun categoryFor(fileName: String, mimeType: String? = null): Category {
+    val byName = categoryForName(fileName)
+    if (byName != Category.OTHER) return byName
+    return categoryForMime(mimeType) ?: Category.OTHER
+}
+
+private fun categoryForMime(mimeType: String?): Category? {
+    val mime = mimeType?.substringBefore(';')?.trim()?.lowercase() ?: return null
+    if (mime.isEmpty()) return null
+    return when {
+        mime.startsWith("video/") -> Category.VIDEO
+        mime.startsWith("audio/") -> Category.MUSIC
+        mime.startsWith("image/") -> Category.IMAGE
+        mime == "application/vnd.apple.mpegurl" ||
+            mime == "application/x-mpegurl" ||
+            mime == "application/dash+xml" -> Category.VIDEO
+        mime == "application/vnd.android.package-archive" -> Category.APK
+        mime.startsWith("text/") ||
+            mime == "application/pdf" ||
+            mime == "application/epub+zip" ||
+            mime.contains("word") ||
+            mime.contains("excel") ||
+            mime.contains("spreadsheet") ||
+            mime.contains("presentation") -> Category.DOCUMENT
+        mime.contains("zip") ||
+            mime.contains("rar") ||
+            mime.contains("7z") ||
+            mime.contains("tar") ||
+            mime.contains("gzip") -> Category.ARCHIVE
+        else -> null
+    }
+}
+
+private fun categoryForName(fileName: String): Category = when (fileName.substringAfterLast('.', "").lowercase()) {
     "mp4", "mkv", "avi", "mov", "webm", "flv", "ts", "m4v", "wmv" -> Category.VIDEO
     "mp3", "m4a", "ogg", "opus", "wav", "flac", "aac", "amr" -> Category.MUSIC
     "jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "svg" -> Category.IMAGE

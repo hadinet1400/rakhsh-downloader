@@ -370,7 +370,9 @@ private fun MenuItem(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun statusLine(item: DownloadItem): String {
-    return when (item.status) {
+    // Every row says what kind of thing it is before it says how it is doing.
+    val type = fileTypeName(item.category)
+    return "$type · " + when (item.status) {
         DownloadStatus.QUEUED -> stringResource(R.string.status_queued)
         DownloadStatus.CONNECTING -> stringResource(R.string.status_connecting)
         DownloadStatus.DOWNLOADING -> {
@@ -390,8 +392,7 @@ private fun statusLine(item: DownloadItem): String {
             "${stringResource(R.string.status_paused)} · ${formatBytes(item.downloaded)}$totalLabel"
         }
 
-        DownloadStatus.COMPLETED ->
-            "${formatBytes(item.total)} · ${stringResource(R.string.status_completed)}"
+        DownloadStatus.COMPLETED -> formatBytes(item.total)
 
         DownloadStatus.FAILED -> errorLabel(item.errorMessage)
         DownloadStatus.CANCELED -> stringResource(R.string.status_canceled)
