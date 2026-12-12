@@ -449,6 +449,7 @@ class DownloadManager(
                 location = result.location,
                 mimeType = entity.mimeType,
                 openFile = config.openAfterComplete,
+                downloadId = entity.id,
             )
             _completed.tryEmit(FinishedDownload(entity.id, entity.fileName, result.totalBytes))
         } catch (cancelled: CancellationException) {
@@ -569,6 +570,7 @@ class DownloadManager(
                 location = handle.location,
                 mimeType = mime,
                 openFile = config.openAfterComplete,
+                downloadId = entity.id,
             )
             _completed.tryEmit(FinishedDownload(entity.id, handle.fileName, handle.target.size()))
         } finally {

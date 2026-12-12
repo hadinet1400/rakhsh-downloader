@@ -419,4 +419,10 @@
     <string name="toast_finished">%1$s دانلود شد</string>
     <string name="kind_file">فایل</string>
     <string name="finished_header">%1$d فایل تمام‌شده</string>
+    <string name="delete_title">حذف دانلود</string>
+    <string name="delete_row_only">فقط از فهرست حذف شود</string>
+    <string name="delete_row_only_desc">فایل دانلودشده روی گوشی می‌ماند.</string>
+    <string name="delete_with_file">فایل هم پاک شود</string>
+    <string name="delete_with_file_desc">ردیف و خود فایل از حافظه پاک می‌شوند؛ برگشت‌پذیر نیست.</string>
+    <string name="delete_bulk_body">%1$d دانلود انتخاب شده. فقط از فهرست حذف شوند یا فایل‌ها هم پاک شوند؟</string>
 </resources>

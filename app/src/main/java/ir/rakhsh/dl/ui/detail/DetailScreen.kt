@@ -81,6 +81,7 @@ import ir.rakhsh.dl.ui.components.CategoryColors
 import ir.rakhsh.dl.ui.components.categoryVisual
 import ir.rakhsh.dl.ui.components.SegmentedProgress
 import ir.rakhsh.dl.ui.components.SpeedChart
+import ir.rakhsh.dl.ui.components.DeleteDownloadDialog
 import ir.rakhsh.dl.ui.components.FileActionsSheet
 import ir.rakhsh.dl.ui.components.IconTile
 import ir.rakhsh.dl.ui.components.fileTypeName
@@ -436,21 +437,19 @@ fun DetailScreen(
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.action_delete)) },
-            text = { Text(stringResource(R.string.delete_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    viewModel.delete(deleteFile = true)
-                    onBack()
-                }) { Text(stringResource(R.string.action_delete)) }
+        DeleteDownloadDialog(
+            fileName = entity?.fileName.orEmpty(),
+            hasFile = status == DownloadStatus.COMPLETED,
+            onDismiss = { confirmDelete = false },
+            onRowOnly = {
+                confirmDelete = false
+                viewModel.delete(deleteFile = false)
+                onBack()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
+            onWithFile = {
+                confirmDelete = false
+                viewModel.delete(deleteFile = true)
+                onBack()
             },
         )
     }

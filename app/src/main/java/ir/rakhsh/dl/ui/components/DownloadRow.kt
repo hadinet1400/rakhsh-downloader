@@ -67,7 +67,6 @@ fun DownloadRow(
     onRetry: () -> Unit,
     onCancel: () -> Unit,
     onDelete: () -> Unit,
-    onDeleteWithFile: () -> Unit,
     onRedownload: () -> Unit = {},
     onOpenFile: () -> Unit = {},
     onShowInFolder: () -> Unit = {},
@@ -275,13 +274,10 @@ fun DownloadRow(
                                     menuOpen = false
                                     onRedownload()
                                 }
-                                MenuItem(stringResource(R.string.action_delete)) {
+                                // One delete entry only; the dialog asks about the file.
+                                MenuItem(stringResource(R.string.action_delete), destructive = true) {
                                     menuOpen = false
                                     onDelete()
-                                }
-                                MenuItem(stringResource(R.string.action_delete_file)) {
-                                    menuOpen = false
-                                    onDeleteWithFile()
                                 }
                             }
                         }
@@ -364,8 +360,16 @@ private fun SelectionMark(selected: Boolean) {
 }
 
 @Composable
-private fun MenuItem(label: String, onClick: () -> Unit) {
-    DropdownMenuItem(text = { Text(label) }, onClick = onClick)
+private fun MenuItem(label: String, onClick: () -> Unit, destructive: Boolean = false) {
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = label,
+                color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified,
+            )
+        },
+        onClick = onClick,
+    )
 }
 
 @Composable

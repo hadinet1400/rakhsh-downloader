@@ -149,6 +149,27 @@ class MainActivity : FragmentActivity() {
                     extractFirstUrl(data)?.let { container.shareInbox.value = it }
                 }
             }
+
+            ACTION_SHOW_IN_FOLDER -> {
+                // The notification's folder action carries the row; open the folder itself
+                // rather than the app, which is what the tap promised.
+                val id = intent.getLongExtra(EXTRA_DOWNLOAD_ID, 0L)
+                if (id <= 0L) return
+                lifecycleScope.launch {
+                    val entity = container.dao.getById(id) ?: return@launch
+                    ir.rakhsh.dl.storage.FileActions.perform(
+                        this@MainActivity,
+                        entity,
+                        ir.rakhsh.dl.storage.FileAction.SHOW_IN_FOLDER,
+                    )
+                }
+            }
         }
+    }
+
+    companion object {
+        /** Notification action: reveal the finished file's folder. */
+        const val ACTION_SHOW_IN_FOLDER = "ir.rakhsh.dl.SHOW_IN_FOLDER"
+        const val EXTRA_DOWNLOAD_ID = "download_id"
     }
 }
