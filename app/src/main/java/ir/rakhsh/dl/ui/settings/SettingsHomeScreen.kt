@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +57,9 @@ import ir.rakhsh.dl.AppContainer
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.prefs.AppSettings
 import ir.rakhsh.dl.data.prefs.SpeedPreset
+import ir.rakhsh.dl.ui.components.IconTile
+import ir.rakhsh.dl.ui.components.SectionHeader
+import ir.rakhsh.dl.ui.components.SoftCard
 
 /** Routes for the settings sub-pages; also used by the nav host. */
 object SettingsRoutes {
@@ -112,87 +114,94 @@ fun SettingsHomeScreen(
                 PresetCard(settings = settings, onPick = viewModel::applyPreset)
             }
 
-            item {
-                SettingsCard(title = null) {
-                    MenuRow(
-                        title = stringResource(R.string.section_download),
-                        summary = stringResource(
-                            R.string.menu_download_summary,
-                            settings.maxConcurrent,
-                            settings.connectionsPerDownload,
-                        ),
-                        icon = Icons.Filled.Tune, tint = Color(0xFF6C5CE7),
-                        onClick = { onOpen(SettingsRoutes.DOWNLOAD) },
-                    )
-                    HorizontalDivider()
-                    MenuRow(
-                        title = stringResource(R.string.section_schedule),
-                        summary = if (settings.scheduleEnabled) {
-                            stringResource(
-                                R.string.menu_schedule_on,
-                                formatHour(settings.scheduleStartHour),
-                                formatHour(settings.scheduleEndHour),
-                            )
-                        } else {
-                            stringResource(R.string.menu_schedule_off)
-                        },
-                        icon = Icons.Filled.Schedule, tint = Color(0xFFE17055),
-                        onClick = { onOpen(SettingsRoutes.SCHEDULE) },
-                    )
-                    HorizontalDivider()
-                    MenuRow(
-                        title = stringResource(R.string.section_appearance),
-                        summary = stringResource(R.string.menu_appearance_summary),
-                        icon = Icons.Filled.Brush, tint = Color(0xFFE84393),
-                        onClick = { onOpen(SettingsRoutes.APPEARANCE) },
-                    )
-                    HorizontalDivider()
-                    MenuRow(
-                        title = stringResource(R.string.section_notifications),
-                        summary = stringResource(R.string.menu_notifications_summary),
-                        icon = Icons.Filled.Notifications, tint = Color(0xFFF39C12),
-                        onClick = { onOpen(SettingsRoutes.NOTIFICATIONS) },
-                    )
-                    HorizontalDivider()
-                    MenuRow(
-                        title = stringResource(R.string.section_network),
-                        summary = stringResource(R.string.menu_network_summary),
-                        icon = Icons.Filled.Wifi, tint = Color(0xFF00B894),
-                        onClick = { onOpen(SettingsRoutes.NETWORK) },
-                    )
-                }
-            }
+            item { SectionHeader(stringResource(R.string.settings_group_behaviour)) }
 
             item {
-                SettingsCard(title = null) {
-                    MenuRow(
-                        title = stringResource(R.string.section_security),
-                        summary = stringResource(R.string.menu_security_summary),
-                        icon = Icons.Filled.Security, tint = Color(0xFFD63031),
-                        onClick = { onOpen(SettingsRoutes.SECURITY) },
-                    )
-                    HorizontalDivider()
-                    MenuRow(
-                        title = stringResource(R.string.section_storage),
-                        summary = viewModel.storageLabel,
-                        icon = Icons.Filled.Folder, tint = Color(0xFF0E7490),
-                        onClick = { onOpen(SettingsRoutes.STORAGE) },
-                    )
-                    HorizontalDivider()
-                    MenuRow(
-                        title = stringResource(R.string.section_backup),
-                        summary = stringResource(R.string.menu_backup_summary),
-                        icon = Icons.Filled.CloudUpload, tint = Color(0xFF27AE60),
-                        onClick = { onOpen(SettingsRoutes.BACKUP) },
-                    )
-                    HorizontalDivider()
-                    MenuRow(
-                        title = stringResource(R.string.section_about),
-                        summary = stringResource(R.string.app_tagline),
-                        icon = Icons.Filled.Info, tint = Color(0xFF636E72),
-                        onClick = { onOpen(SettingsRoutes.ABOUT) },
-                    )
-                }
+                MenuRow(
+                    title = stringResource(R.string.section_download),
+                    summary = stringResource(
+                        R.string.menu_download_summary,
+                        settings.maxConcurrent,
+                        settings.connectionsPerDownload,
+                    ),
+                    icon = Icons.Filled.Tune, tint = Color(0xFF0E9F94),
+                    onClick = { onOpen(SettingsRoutes.DOWNLOAD) },
+                )
+            }
+            item {
+                MenuRow(
+                    title = stringResource(R.string.section_schedule),
+                    summary = if (settings.scheduleEnabled) {
+                        stringResource(
+                            R.string.menu_schedule_on,
+                            formatHour(settings.scheduleStartHour),
+                            formatHour(settings.scheduleEndHour),
+                        )
+                    } else {
+                        stringResource(R.string.menu_schedule_off)
+                    },
+                    icon = Icons.Filled.Schedule, tint = Color(0xFFE08A2B),
+                    onClick = { onOpen(SettingsRoutes.SCHEDULE) },
+                )
+            }
+            item {
+                MenuRow(
+                    title = stringResource(R.string.section_appearance),
+                    summary = stringResource(R.string.menu_appearance_summary),
+                    icon = Icons.Filled.Brush, tint = Color(0xFF6D5BD0),
+                    onClick = { onOpen(SettingsRoutes.APPEARANCE) },
+                )
+            }
+            item {
+                MenuRow(
+                    title = stringResource(R.string.section_notifications),
+                    summary = stringResource(R.string.menu_notifications_summary),
+                    icon = Icons.Filled.Notifications, tint = Color(0xFFE11D48),
+                    onClick = { onOpen(SettingsRoutes.NOTIFICATIONS) },
+                )
+            }
+            item {
+                MenuRow(
+                    title = stringResource(R.string.section_network),
+                    summary = stringResource(R.string.menu_network_summary),
+                    icon = Icons.Filled.Wifi, tint = Color(0xFF2563EB),
+                    onClick = { onOpen(SettingsRoutes.NETWORK) },
+                )
+            }
+
+            item { SectionHeader(stringResource(R.string.settings_group_data)) }
+
+            item {
+                MenuRow(
+                    title = stringResource(R.string.section_security),
+                    summary = stringResource(R.string.menu_security_summary),
+                    icon = Icons.Filled.Security, tint = Color(0xFFDC2626),
+                    onClick = { onOpen(SettingsRoutes.SECURITY) },
+                )
+            }
+            item {
+                MenuRow(
+                    title = stringResource(R.string.section_storage),
+                    summary = viewModel.storageLabel,
+                    icon = Icons.Filled.Folder, tint = Color(0xFF0891B2),
+                    onClick = { onOpen(SettingsRoutes.STORAGE) },
+                )
+            }
+            item {
+                MenuRow(
+                    title = stringResource(R.string.section_backup),
+                    summary = stringResource(R.string.menu_backup_summary),
+                    icon = Icons.Filled.CloudUpload, tint = Color(0xFF16A34A),
+                    onClick = { onOpen(SettingsRoutes.BACKUP) },
+                )
+            }
+            item {
+                MenuRow(
+                    title = stringResource(R.string.section_about),
+                    summary = stringResource(R.string.app_tagline),
+                    icon = Icons.Filled.Info, tint = Color(0xFF64748B),
+                    onClick = { onOpen(SettingsRoutes.ABOUT) },
+                )
             }
 
             item { PlusCard() }
@@ -218,12 +227,7 @@ fun PresetCard(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
         )
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+        SoftCard {
             Row(
                 modifier = Modifier.padding(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -275,54 +279,43 @@ fun PresetCard(
 
 @Composable
 private fun IdentityHeader() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary,
-                        androidx.compose.ui.graphics.lerp(
-                            MaterialTheme.colorScheme.primary,
-                            Color.Black,
-                            0.32f,
-                        ),
-                    ),
-                ),
-            )
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.2f)),
-            contentAlignment = Alignment.Center,
+    SoftCard {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Filled.Download,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(24.dp),
+            IconTile(
+                icon = Icons.Filled.Download,
+                tint = MaterialTheme.colorScheme.primary,
+                size = 46.dp,
             )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-            )
-            Text(
-                text = stringResource(R.string.app_tagline),
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.82f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = stringResource(R.string.app_tagline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Text(
+                    text = "v" + ir.rakhsh.dl.BuildConfig.VERSION_NAME,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }

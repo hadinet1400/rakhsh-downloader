@@ -45,6 +45,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ir.rakhsh.dl.R
+import ir.rakhsh.dl.ui.components.IconTile
+import ir.rakhsh.dl.ui.components.RowChevron
+import ir.rakhsh.dl.ui.components.SoftCard
+import ir.rakhsh.dl.ui.components.SoftRowCard
 import ir.rakhsh.dl.data.prefs.SortOrder
 
 /** Shared building blocks for every settings screen, so all pages look and behave alike. */
@@ -60,12 +64,7 @@ fun SettingsCard(title: String?, content: @Composable () -> Unit) {
                 modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
             )
         }
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+        SoftCard {
             Column(content = { content() })
         }
     }
@@ -245,50 +244,32 @@ fun MenuRow(
     icon: ImageVector? = null,
     tint: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(tint.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(20.dp),
+    SoftRowCard(onClick = onClick) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                IconTile(icon = icon, tint = tint, size = 40.dp)
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.width(12.dp))
+            RowChevron()
         }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = summary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(
-            imageVector = Icons.Filled.KeyboardArrowUp,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.outline,
-            modifier = Modifier
-                .size(20.dp)
-                .rotate(if (rtl) 90f else -90f),
-        )
     }
 }
 

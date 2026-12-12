@@ -3,61 +3,73 @@ package ir.rakhsh.dl.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * A calm blue palette with crisp neutrals, the way a download manager should read:
- * the accent marks what is alive, everything else stays quiet.
+ * A soft, airy palette: white cards floating on a cool mist, one teal accent for what is
+ * alive, and a quiet lavender for secondary marks. Nothing shouts; borders do the work that
+ * shadows usually do.
  */
-val Blue = Color(0xFF1B6FE0)
-val BlueDeep = Color(0xFF0B3E8A)
-val BlueSoft = Color(0xFFE3EEFF)
-val Teal = Color(0xFF0E8F9C)
-val TealSoft = Color(0xFFD3F3F6)
-val Amber = Color(0xFFE8830C)
+val Teal = Color(0xFF0E9F94)
+val TealDeep = Color(0xFF06736B)
+val TealSoft = Color(0xFFD6F4F0)
+val Lavender = Color(0xFF6D5BD0)
+val LavenderSoft = Color(0xFFE9E3FF)
+val Apricot = Color(0xFFE08A2B)
 
 // Light
-val LightPrimary = Blue
+val LightPrimary = Teal
 val LightOnPrimary = Color(0xFFFFFFFF)
-val LightPrimaryContainer = BlueSoft
-val LightOnPrimaryContainer = Color(0xFF062B5E)
-val LightSecondary = Teal
+val LightPrimaryContainer = TealSoft
+val LightOnPrimaryContainer = Color(0xFF04413D)
+val LightSecondary = Lavender
 val LightOnSecondary = Color(0xFFFFFFFF)
-val LightSecondaryContainer = TealSoft
-val LightOnSecondaryContainer = Color(0xFF00343A)
-val LightTertiary = Color(0xFFB45309)
+val LightSecondaryContainer = LavenderSoft
+val LightOnSecondaryContainer = Color(0xFF2A1A66)
+val LightTertiary = Apricot
 val LightOnTertiary = Color(0xFFFFFFFF)
-val LightTertiaryContainer = Color(0xFFFFE7C7)
-val LightOnTertiaryContainer = Color(0xFF3A1A00)
-val LightBackground = Color(0xFFF3F6FB)
+val LightTertiaryContainer = Color(0xFFFFEDD6)
+val LightOnTertiaryContainer = Color(0xFF47280A)
+val LightBackground = Color(0xFFF1F4F9)
 val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFE8EEF7)
-val LightOnSurface = Color(0xFF101B2D)
-val LightOnSurfaceVariant = Color(0xFF52617A)
-val LightOutline = Color(0xFF9AAAC1)
-val LightOutlineVariant = Color(0xFFD5DEEB)
-val LightError = Color(0xFFC62828)
+val LightSurfaceVariant = Color(0xFFEAF0F7)
+val LightOnSurface = Color(0xFF101828)
+val LightOnSurfaceVariant = Color(0xFF667488)
+val LightOutline = Color(0xFFB9C4D4)
+val LightOutlineVariant = Color(0xFFE6EBF3)
+val LightError = Color(0xFFD92D20)
 
 // Dark
-val DarkPrimary = Color(0xFF8DBBFF)
-val DarkOnPrimary = Color(0xFF05213F)
-val DarkPrimaryContainer = Color(0xFF17457F)
-val DarkOnPrimaryContainer = Color(0xFFD7E7FF)
-val DarkSecondary = Color(0xFF6FD6DF)
-val DarkOnSecondary = Color(0xFF00363B)
-val DarkSecondaryContainer = Color(0xFF0B4F57)
-val DarkOnSecondaryContainer = Color(0xFFCFF7FA)
-val DarkTertiary = Color(0xFFFFB870)
-val DarkOnTertiary = Color(0xFF4A2800)
+val DarkPrimary = Color(0xFF5FD6C8)
+val DarkOnPrimary = Color(0xFF00302C)
+val DarkPrimaryContainer = Color(0xFF0B4A45)
+val DarkOnPrimaryContainer = Color(0xFFC9F6F0)
+val DarkSecondary = Color(0xFFB9A9FF)
+val DarkOnSecondary = Color(0xFF23145C)
+val DarkSecondaryContainer = Color(0xFF33256E)
+val DarkOnSecondaryContainer = Color(0xFFE4DDFF)
+val DarkTertiary = Color(0xFFFFC07A)
+val DarkOnTertiary = Color(0xFF47280A)
 val DarkTertiaryContainer = Color(0xFF5C3306)
-val DarkOnTertiaryContainer = Color(0xFFFFDDB8)
-val DarkBackground = Color(0xFF0B1017)
-val DarkSurface = Color(0xFF111823)
+val DarkOnTertiaryContainer = Color(0xFFFFE1BE)
+val DarkBackground = Color(0xFF0A0E13)
+val DarkSurface = Color(0xFF121821)
 val DarkSurfaceVariant = Color(0xFF1B2430)
-val DarkOnSurface = Color(0xFFE3E9F2)
-val DarkOnSurfaceVariant = Color(0xFFAEBACB)
-val DarkOutline = Color(0xFF6F8098)
-val DarkOutlineVariant = Color(0xFF2C3745)
+val DarkOnSurface = Color(0xFFE7EDF5)
+val DarkOnSurfaceVariant = Color(0xFF9DABBE)
+val DarkOutline = Color(0xFF55637A)
+val DarkOutlineVariant = Color(0xFF26313F)
 val DarkError = Color(0xFFFFB4AB)
 
 // Pure black variant
 val AmoledBackground = Color(0xFF000000)
-val AmoledSurface = Color(0xFF07090C)
-val AmoledSurfaceVariant = Color(0xFF151B24)
+val AmoledSurface = Color(0xFF080B0F)
+val AmoledSurfaceVariant = Color(0xFF161D27)
+
+/** Pastel tile backgrounds, one per file kind; icons stay saturated on top of them. */
+object TileTints {
+    val Mint = Color(0xFFD8F3EF)
+    val Lavender = Color(0xFFE9E3FF)
+    val Peach = Color(0xFFFFE8DA)
+    val Sky = Color(0xFFDCEBFF)
+    val Pink = Color(0xFFFFE1EC)
+    val Butter = Color(0xFFFFF1D6)
+    val Slate = Color(0xFFE7EDF5)
+}

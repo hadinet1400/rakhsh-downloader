@@ -83,10 +83,11 @@ fun DownloadRow(
     val clipboard = LocalClipboardManager.current
     val vertical = if (compact) 8.dp else 12.dp
 
+    val corner = RoundedCornerShape(if (compact) 14.dp else 18.dp)
     Surface(
+        shape = corner,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(if (compact) 14.dp else 16.dp))
             .combinedClickable(
                 onClick = if (selecting) onLongPress else onOpen,
                 onLongClick = {
@@ -97,6 +98,7 @@ fun DownloadRow(
             .animateContentSize(),
         color = if (selected) scheme.primaryContainer else scheme.surface,
         tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
         border = if (selected) {
             BorderStroke(1.5.dp, scheme.primary)
         } else {

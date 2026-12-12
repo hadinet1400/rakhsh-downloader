@@ -414,4 +414,6 @@
     <string name="file_missing">فایل پیدا نشد؛ ممکن است پاک شده باشد.</string>
     <string name="file_no_app">برنامه‌ای برای باز کردن این فایل نصب نیست.</string>
     <string name="folder_path_copied">مسیر پوشه کپی شد؛ در فایل‌منیجر بچسبان</string>
+    <string name="settings_group_behaviour">رفتار دانلود</string>
+    <string name="settings_group_data">داده و امنیت</string>
 </resources>

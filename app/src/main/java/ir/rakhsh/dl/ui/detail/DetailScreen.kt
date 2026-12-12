@@ -1,5 +1,6 @@
 package ir.rakhsh.dl.ui.detail
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +60,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,6 +82,7 @@ import ir.rakhsh.dl.ui.components.categoryVisual
 import ir.rakhsh.dl.ui.components.SegmentedProgress
 import ir.rakhsh.dl.ui.components.SpeedChart
 import ir.rakhsh.dl.ui.components.FileActionsSheet
+import ir.rakhsh.dl.ui.components.IconTile
 import ir.rakhsh.dl.ui.components.errorLabel
 import ir.rakhsh.dl.util.formatBytes
 import ir.rakhsh.dl.util.formatDate
@@ -171,36 +172,25 @@ fun DetailScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(heroColor, heroColor.copy(alpha = 0.72f)),
-                        ),
-                    )
-                    .padding(20.dp),
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(heroColor.copy(alpha = 0.08f))
+                    .border(1.dp, heroColor.copy(alpha = 0.18f), RoundedCornerShape(22.dp))
+                    .padding(18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.18f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = heroIcon,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
+                    IconTile(
+                        icon = heroIcon,
+                        tint = heroColor,
+                        background = heroColor.copy(alpha = 0.14f),
+                        size = 52.dp,
+                    )
                     Spacer(Modifier.width(14.dp))
                     Column {
                         Text(
                             text = entity!!.fileName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -211,7 +201,7 @@ fun DetailScreen(
                                 statusLabel(status)
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -223,7 +213,7 @@ fun DetailScreen(
                         text = String.format(Locale.US, "%d%%", (progress * 100).toInt()),
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = heroColor,
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
@@ -235,7 +225,7 @@ fun DetailScreen(
                             }
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.85f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
@@ -247,8 +237,8 @@ fun DetailScreen(
                         .fillMaxWidth()
                         .height(8.dp)
                         .clip(RoundedCornerShape(4.dp)),
-                    color = Color.White,
-                    trackColor = Color.White.copy(alpha = 0.25f),
+                    color = heroColor,
+                    trackColor = heroColor.copy(alpha = 0.16f),
                 )
             }
 

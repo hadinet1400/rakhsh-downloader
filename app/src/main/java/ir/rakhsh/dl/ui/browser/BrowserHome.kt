@@ -55,6 +55,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ir.rakhsh.dl.R
+import ir.rakhsh.dl.ui.components.IconTile
+import ir.rakhsh.dl.ui.components.SoftCard
 
 /**
  * The start page. A browser tab that opens blank is dead weight in a download manager, so
@@ -207,94 +209,77 @@ private fun SearchHero(
     onPaste: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val gradient = Brush.linearGradient(
-        listOf(scheme.primary, androidx.compose.ui.graphics.lerp(scheme.primary, Color.Black, 0.32f)),
-    )
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(gradient)
-            .padding(horizontal = 18.dp, vertical = 18.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Filled.Language,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = stringResource(R.string.browser_home_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-                Text(
-                    text = stringResource(R.string.browser_home_subtitle),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.82f),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = Color.White,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+    SoftCard {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    placeholder = {
-                        Text(
-                            stringResource(R.string.browser_address_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF8A8A94),
-                        )
-                    },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Go,
-                    ),
-                    keyboardActions = KeyboardActions(onGo = { onSearch() }),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                    ),
-                    modifier = Modifier.weight(1f),
+                IconTile(
+                    icon = Icons.Filled.Language,
+                    tint = scheme.primary,
+                    size = 40.dp,
                 )
-                IconButton(onClick = onPaste) {
-                    Icon(
-                        Icons.Filled.ContentPaste,
-                        contentDescription = stringResource(R.string.browser_home_paste),
-                        tint = Color(0xFF5B5B66),
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.browser_home_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = stringResource(R.string.browser_home_subtitle),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onSearch) {
-                    Icon(
-                        Icons.Filled.Search,
-                        contentDescription = stringResource(R.string.action_search),
-                        tint = scheme.primary,
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = scheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        placeholder = {
+                            Text(
+                                stringResource(R.string.browser_address_hint),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Go,
+                        ),
+                        keyboardActions = KeyboardActions(onGo = { onSearch() }),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                        ),
+                        modifier = Modifier.weight(1f),
                     )
+                    IconButton(onClick = onPaste) {
+                        Icon(
+                            Icons.Filled.ContentPaste,
+                            contentDescription = stringResource(R.string.browser_home_paste),
+                            tint = scheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = onSearch) {
+                        Icon(
+                            Icons.Filled.Search,
+                            contentDescription = stringResource(R.string.action_search),
+                            tint = scheme.primary,
+                        )
+                    }
                 }
             }
         }

@@ -85,21 +85,21 @@ private data class Accent(
 
 private fun accentOf(accent: AccentColor): Accent = when (accent) {
     AccentColor.BRAND -> Accent(
-        light = Blue,
-        lightContainer = BlueSoft,
-        onLightContainer = Color(0xFF062B5E),
+        light = Teal,
+        lightContainer = TealSoft,
+        onLightContainer = Color(0xFF04413D),
         dark = DarkPrimary,
-        darkContainer = Color(0xFF17457F),
-        onDarkContainer = Color(0xFFD7E7FF),
+        darkContainer = Color(0xFF0B4A45),
+        onDarkContainer = Color(0xFFC9F6F0),
     )
 
     AccentColor.OCEAN -> Accent(
-        light = Color(0xFF0E7490),
-        lightContainer = Color(0xFFCFF7FA),
-        onLightContainer = Color(0xFF00363B),
-        dark = Color(0xFF7DE3EC),
-        darkContainer = Color(0xFF0B4F57),
-        onDarkContainer = Color(0xFFCFF7FA),
+        light = Color(0xFF2563EB),
+        lightContainer = Color(0xFFDCEBFF),
+        onLightContainer = Color(0xFF062B5E),
+        dark = Color(0xFF8DBBFF),
+        darkContainer = Color(0xFF17457F),
+        onDarkContainer = Color(0xFFD7E7FF),
     )
 
     AccentColor.AMBER -> Accent(

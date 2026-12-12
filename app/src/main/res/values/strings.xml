@@ -414,4 +414,6 @@
     <string name="file_missing">The file could not be found; it may have been deleted.</string>
     <string name="file_no_app">No app is installed that can open this file.</string>
     <string name="folder_path_copied">Folder path copied; paste it in your file manager</string>
+    <string name="settings_group_behaviour">Behaviour</string>
+    <string name="settings_group_data">Data and security</string>
 </resources>

@@ -13,6 +13,12 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -26,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import ir.rakhsh.dl.data.model.DownloadRequest
@@ -115,7 +122,17 @@ fun RakhshNavHost(container: AppContainer) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
+                Column {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant),
+                    )
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                    ) {
                     NavigationBarItem(
                         selected = currentRoute == Routes.DOWNLOADS,
                         onClick = {
@@ -127,6 +144,7 @@ fun RakhshNavHost(container: AppContainer) {
                         },
                         icon = { Icon(Icons.Filled.Download, contentDescription = null) },
                         label = { Text(stringResource(R.string.tab_downloads)) },
+                        colors = navItemColors(),
                     )
                     NavigationBarItem(
                         selected = currentRoute == Routes.BROWSER,
@@ -139,6 +157,7 @@ fun RakhshNavHost(container: AppContainer) {
                         },
                         icon = { Icon(Icons.Filled.Language, contentDescription = null) },
                         label = { Text(stringResource(R.string.tab_browser)) },
+                        colors = navItemColors(),
                     )
                     NavigationBarItem(
                         selected = currentRoute == Routes.SETTINGS,
@@ -151,7 +170,9 @@ fun RakhshNavHost(container: AppContainer) {
                         },
                         icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                         label = { Text(stringResource(R.string.tab_settings)) },
+                        colors = navItemColors(),
                     )
+                    }
                 }
             }
         },
@@ -277,3 +298,13 @@ fun RakhshNavHost(container: AppContainer) {
         )
     }
 }
+
+/** One pill look for the active tab, matching the soft card language of the pages. */
+@Composable
+private fun navItemColors() = androidx.compose.material3.NavigationBarItemDefaults.colors(
+    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+)

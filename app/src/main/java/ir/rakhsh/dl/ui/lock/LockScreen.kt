@@ -145,14 +145,14 @@ fun LockScreen(controller: AppLockController, onUnlocked: () -> Unit) {
             Box(
                 modifier = Modifier
                     .size(72.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.18f)),
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(scheme.primary.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Icons.Filled.Lock,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = scheme.primary,
                     modifier = Modifier.size(34.dp),
                 )
             }
@@ -162,7 +162,7 @@ fun LockScreen(controller: AppLockController, onUnlocked: () -> Unit) {
                 text = stringResource(R.string.lock_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = scheme.onSurface,
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -173,9 +173,9 @@ fun LockScreen(controller: AppLockController, onUnlocked: () -> Unit) {
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (message != null && cooldown == 0) {
-                    Color(0xFFFFD5D5)
+                    scheme.error
                 } else {
-                    Color.White.copy(alpha = 0.82f)
+                    scheme.onSurfaceVariant
                 },
                 textAlign = TextAlign.Center,
             )
@@ -185,7 +185,7 @@ fun LockScreen(controller: AppLockController, onUnlocked: () -> Unit) {
             Spacer(Modifier.height(28.dp))
 
             PinPad(
-                dark = true,
+                dark = false,
                 enabled = cooldown == 0,
                 onDigit = {
                     if (pin.length < PIN_LENGTH && cooldown == 0) {
@@ -238,10 +238,9 @@ fun Dots(entered: Int, wrong: Int, dark: Boolean) {
                     .clip(CircleShape)
                     .background(
                         when {
-                            filled && dark -> MaterialTheme.colorScheme.primary
-                            filled -> Color.White
-                            dark -> Color.White.copy(alpha = 0.25f)
-                            else -> Color.White.copy(alpha = 0.34f)
+                            filled -> MaterialTheme.colorScheme.primary
+                            dark -> Color.White.copy(alpha = 0.28f)
+                            else -> MaterialTheme.colorScheme.outlineVariant
                         },
                     ),
             )
