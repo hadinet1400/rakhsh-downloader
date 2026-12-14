@@ -1,7 +1,10 @@
 package ir.rakhsh.dl.ui.add
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,23 +15,34 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -42,12 +56,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Image
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -55,11 +72,19 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import ir.rakhsh.dl.AppContainer
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.model.Category
+import ir.rakhsh.dl.ui.components.CategoryColors
 import ir.rakhsh.dl.ui.components.errorLabel
 import ir.rakhsh.dl.util.extractLinks
 import ir.rakhsh.dl.util.formatBytes
 import kotlinx.coroutines.delay
 
+/**
+ * The "new download" sheet.
+ *
+ * One job, in order: take the link, say what the link is, let the user rename or re-file
+ * it, and offer speed and queue options without turning them into a settings form. Every
+ * block is a soft card so the eye follows a single column down to the start button.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddDownloadSheet(
@@ -68,7 +93,7 @@ fun AddDownloadSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val clipboard = LocalClipboardManager.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val viewModel: AddDownloadViewModel = viewModel(
         key = "add-sheet",
         factory = viewModelFactory { initializer { AddDownloadViewModel(container) } },
@@ -84,6 +109,16 @@ fun AddDownloadSheet(
     var startNow by remember { mutableStateOf(false) }
     var limitMb by remember { mutableStateOf(0f) }
     var invalid by remember { mutableStateOf(false) }
+
+    fun paste() {
+        val text = clipboard.getText()?.text?.trim().orEmpty()
+        if (text.isNotEmpty()) {
+            url = text
+            invalid = false
+            nameEdited = false
+            categoryEdited = false
+        }
+    }
 
     // As soon as a link looks complete, ask the server what it is — ADM's editor does this too.
     LaunchedEffect(url) {
@@ -113,22 +148,44 @@ fun AddDownloadSheet(
         }
     }
 
+    val linkCount = remember(url) { extractLinks(url).size }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .imePadding()
-                .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
         ) {
-            Text(
-                text = stringResource(R.string.add_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_store),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(13.dp)),
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.add_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = stringResource(R.string.add_subtitle),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
             Spacer(Modifier.height(16.dp))
 
             OutlinedTextField(
@@ -139,26 +196,43 @@ fun AddDownloadSheet(
                     nameEdited = false
                     categoryEdited = false
                 },
-                label = { Text(stringResource(R.string.add_url_label)) },
                 placeholder = { Text(stringResource(R.string.add_url_placeholder)) },
                 singleLine = true,
                 isError = invalid,
+                shape = RoundedCornerShape(18.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Filled.Link,
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp),
+                    )
+                },
                 trailingIcon = {
-                    IconButton(onClick = {
-                        clipboard.getText()?.text?.let {
-                            url = it.trim()
-                            invalid = false
-                            nameEdited = false
-                            categoryEdited = false
+                    Surface(
+                        onClick = { paste() },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .size(38.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.ContentPaste,
+                                contentDescription = stringResource(R.string.action_paste),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
-                    }) {
-                        Icon(
-                            imageVector = Icons.Filled.ContentPaste,
-                            contentDescription = stringResource(R.string.action_paste),
-                        )
                     }
                 },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -167,30 +241,25 @@ fun AddDownloadSheet(
                     text = stringResource(R.string.toast_invalid_url),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                    modifier = Modifier.padding(start = 6.dp, top = 6.dp),
+                )
+            } else if (url.isBlank()) {
+                Text(
+                    text = stringResource(R.string.add_link_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 6.dp, top = 6.dp),
                 )
             }
 
             Spacer(Modifier.height(10.dp))
-            InspectionCard(inspection = inspection)
+            LinkSummary(
+                inspection = inspection,
+                duplicate = duplicate,
+                linkCount = linkCount,
+            )
 
-            if (duplicate) {
-                Spacer(Modifier.height(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(R.string.duplicate_warning),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
 
             OutlinedTextField(
                 value = name,
@@ -202,6 +271,13 @@ fun AddDownloadSheet(
                 label = { Text(stringResource(R.string.add_name_label)) },
                 placeholder = { Text(stringResource(R.string.add_name_placeholder)) },
                 singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -210,7 +286,7 @@ fun AddDownloadSheet(
             Text(
                 text = stringResource(R.string.add_category),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(8.dp))
 
@@ -221,66 +297,116 @@ fun AddDownloadSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Category.entries.forEach { option ->
-                    FilterChip(
+                    CategoryPill(
+                        category = option,
                         selected = category == option,
                         onClick = {
                             category = option
                             categoryEdited = true
                         },
-                        label = { Text(categoryLabel(option)) },
                     )
                 }
             }
-
-            Spacer(Modifier.height(12.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.add_speed_limit),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = if (limitMb == 0f) {
-                        stringResource(R.string.unlimited)
-                    } else {
-                        "${limitMb.toInt()} MB/s"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Slider(
-                value = limitMb,
-                onValueChange = { limitMb = it },
-                valueRange = 0f..10f,
-                steps = 9,
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.add_category_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 2.dp),
             )
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(18.dp))
 
-            Row(
+            Text(
+                text = stringResource(R.string.add_section_options),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(8.dp))
+
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f),
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.add_start_now),
-                        style = MaterialTheme.typography.bodyLarge,
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Speed,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.add_speed_limit),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = stringResource(R.string.add_speed_desc),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = if (limitMb == 0f) {
+                                stringResource(R.string.unlimited)
+                            } else {
+                                "${limitMb.toInt()} MB/s"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Slider(
+                        value = limitMb,
+                        onValueChange = { limitMb = it },
+                        valueRange = 0f..10f,
+                        steps = 9,
                     )
-                    Text(
-                        text = stringResource(R.string.add_start_now_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant),
                     )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Bolt,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.add_start_now),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = stringResource(R.string.add_start_now_desc),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = startNow, onCheckedChange = { startNow = it })
+                    }
                 }
-                Switch(checked = startNow, onCheckedChange = { startNow = it })
             }
 
-            Spacer(Modifier.height(24.dp))
-
-            val linkCount = remember(url) { extractLinks(url).size }
+            Spacer(Modifier.height(20.dp))
 
             Button(
                 onClick = {
@@ -298,72 +424,98 @@ fun AddDownloadSheet(
                     onDismiss()
                 },
                 enabled = linkCount > 0,
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .height(54.dp),
             ) {
+                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = if (linkCount > 1) {
                         stringResource(R.string.add_start_many, linkCount)
                     } else {
                         stringResource(R.string.add_start)
                     },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }
     }
 }
 
+/** One line that answers "what is this link?" before the user commits to it. */
 @Composable
-private fun InspectionCard(inspection: LinkInspection) {
-    val containerColor = when {
-        inspection.errorCode != null -> MaterialTheme.colorScheme.errorContainer
-        inspection.hasResult -> MaterialTheme.colorScheme.secondaryContainer
-        else -> MaterialTheme.colorScheme.surfaceVariant
-    }
+private fun LinkSummary(
+    inspection: LinkInspection,
+    duplicate: Boolean,
+    linkCount: Int,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val error = inspection.errorCode
 
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = containerColor,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            when {
-                inspection.inspecting -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.inspecting),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
+    when {
+        error != null -> Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = scheme.errorContainer,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.ErrorOutline,
+                    contentDescription = null,
+                    tint = scheme.onErrorContainer,
+                    modifier = Modifier.size(17.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = errorLabel(error),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onErrorContainer,
+                )
+            }
+        }
 
-                inspection.errorCode != null -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.ErrorOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = errorLabel(inspection.errorCode),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    }
-                }
+        inspection.inspecting -> Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = scheme.surfaceVariant.copy(alpha = 0.45f),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(15.dp),
+                    strokeWidth = 2.dp,
+                    color = scheme.primary,
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = stringResource(R.string.inspecting),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
 
-                inspection.hasResult -> {
+        inspection.hasResult -> Column(Modifier.fillMaxWidth()) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = scheme.primary.copy(alpha = 0.07f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Filled.CheckCircle,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(16.dp),
+                            tint = scheme.primary,
+                            modifier = Modifier.size(17.dp),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -372,52 +524,123 @@ private fun InspectionCard(inspection: LinkInspection) {
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AssistChip(
-                            onClick = {},
-                            enabled = false,
-                            label = {
-                                Text(
-                                    if (inspection.sizeBytes > 0) {
-                                        formatBytes(inspection.sizeBytes)
-                                    } else {
-                                        stringResource(R.string.inspect_unknown_size)
-                                    },
-                                )
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SummaryFact(
+                            label = stringResource(R.string.add_detect_size),
+                            value = if (inspection.sizeBytes > 0) {
+                                formatBytes(inspection.sizeBytes)
+                            } else {
+                                stringResource(R.string.add_detect_unknown)
                             },
                         )
-                        AssistChip(
-                            onClick = {},
-                            enabled = false,
-                            label = {
-                                Text(
-                                    text = stringResource(
-                                        if (inspection.resumeSupported) {
-                                            R.string.inspect_resumable
-                                        } else {
-                                            R.string.inspect_single_stream
-                                        },
-                                    ),
-                                )
-                            },
+                        SummaryFact(
+                            label = stringResource(
+                                if (inspection.resumeSupported) {
+                                    R.string.add_detect_resume
+                                } else {
+                                    R.string.add_detect_single
+                                },
+                            ),
+                            value = null,
+                            dotColor = if (inspection.resumeSupported) scheme.primary else scheme.tertiary,
                         )
                     }
                 }
+            }
 
-                else -> {
+            if (duplicate) {
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = scheme.tertiaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(
-                        text = stringResource(R.string.inspect_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = stringResource(R.string.duplicate_warning),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onTertiaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     )
                 }
             }
         }
+
+        linkCount > 1 -> Text(
+            text = stringResource(R.string.add_link_ready_many, linkCount),
+            style = MaterialTheme.typography.labelSmall,
+            color = scheme.primary,
+            modifier = Modifier.padding(start = 6.dp),
+        )
     }
+}
+
+@Composable
+private fun SummaryFact(label: String, value: String?, dotColor: androidx.compose.ui.graphics.Color? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (dotColor != null) {
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(dotColor),
+            )
+            Spacer(Modifier.width(5.dp))
+        }
+        Text(
+            text = if (value != null) "$label $value" else label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun CategoryPill(category: Category, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val accent = CategoryColors.of(category)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) accent.copy(alpha = 0.14f) else scheme.surface,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (selected) accent.copy(alpha = 0.5f) else scheme.outlineVariant,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = categoryIcon(category),
+                contentDescription = null,
+                tint = if (selected) accent else scheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = categoryLabel(category),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun categoryIcon(category: Category): ImageVector = when (category) {
+    Category.VIDEO -> Icons.Filled.Movie
+    Category.MUSIC -> Icons.Filled.MusicNote
+    Category.IMAGE -> Icons.Filled.Image
+    Category.DOCUMENT -> Icons.Filled.Description
+    Category.ARCHIVE -> Icons.Filled.FolderZip
+    Category.APK -> Icons.Filled.Android
+    Category.OTHER -> Icons.Filled.InsertDriveFile
 }
 
 @Composable

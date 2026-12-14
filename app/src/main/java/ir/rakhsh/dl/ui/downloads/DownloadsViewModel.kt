@@ -14,6 +14,7 @@ import ir.rakhsh.dl.engine.FinishedDownload
 import ir.rakhsh.dl.storage.FileAction
 import ir.rakhsh.dl.storage.FileActions
 import ir.rakhsh.dl.storage.FileActionResult
+import ir.rakhsh.dl.util.SearchText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -121,6 +122,7 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
         val visible = matching
             .filter {
                 currentFilter != DownloadFilter.ALL ||
+                    currentQuery.isNotBlank() ||
                     currentShowCompleted ||
                     it.status != DownloadStatus.COMPLETED
             }
@@ -310,11 +312,10 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
             item.status == DownloadStatus.CANCELED
     }
 
-    private fun matchesQuery(item: DownloadItem, value: String): Boolean {
-        if (value.isBlank()) return true
-        return item.fileName.contains(value, ignoreCase = true) ||
-            item.url.contains(value, ignoreCase = true)
-    }
+    private fun matchesQuery(item: DownloadItem, value: String): Boolean =
+        value.isBlank() ||
+            SearchText.matches(item.fileName, value) ||
+            SearchText.matches(item.url, value)
 
     private fun comparatorFor(order: SortOrder): Comparator<DownloadItem> = when (order) {
         SortOrder.NEWEST -> compareByDescending { it.createdAt }

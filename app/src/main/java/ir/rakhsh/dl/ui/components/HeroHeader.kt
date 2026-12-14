@@ -46,10 +46,10 @@ import ir.rakhsh.dl.util.formatSpeed
 /**
  * The status card at the top of the list.
  *
- * It reads as one sentence, top to bottom: what is happening (a coloured dot and a label),
- * how fast, how far, and then the three numbers that matter — downloading, queued, free.
- * While the queue is quiet the speed block folds away, so nothing looks like it is running
- * when it is not; the free space simply takes the large type.
+ * When something is moving it reads as one sentence: what is happening, how fast, how far,
+ * then the three numbers that matter. When the queue is quiet the card disappears entirely
+ * and only a one-line free-space note is left, so an idle app does not open with a big
+ * dashboard stating the obvious.
  */
 @Composable
 fun HeroHeader(
@@ -71,6 +71,29 @@ fun HeroHeader(
         animationSpec = tween(500),
         label = "heroProgress",
     )
+
+    if (!busy) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Storage,
+                contentDescription = null,
+                tint = scheme.outline,
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = stringResource(R.string.free_space_summary, formatBytes(freeSpaceBytes)),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
 
     // A whisper of colour at the top so the card has a focal point without a heavy gradient.
     val wash = Brush.verticalGradient(
@@ -96,8 +119,7 @@ fun HeroHeader(
                             when {
                                 waitingForSchedule -> scheme.tertiary
                                 pausedAll && busy -> scheme.outline
-                                busy -> scheme.primary
-                                else -> scheme.primary.copy(alpha = 0.45f)
+                                else -> scheme.primary
                             },
                         ),
                 )
@@ -105,9 +127,8 @@ fun HeroHeader(
                 Text(
                     text = when {
                         waitingForSchedule -> stringResource(R.string.hero_waiting)
-                        pausedAll && busy -> stringResource(R.string.hero_paused)
-                        busy -> stringResource(R.string.hero_title_active)
-                        else -> stringResource(R.string.hero_title_idle)
+                        pausedAll -> stringResource(R.string.hero_paused)
+                        else -> stringResource(R.string.hero_title_active)
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurfaceVariant,
@@ -142,22 +163,18 @@ fun HeroHeader(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = if (running) formatSpeed(speedBps) else formatBytes(freeSpaceBytes),
+                text = if (running) formatSpeed(speedBps) else stringResource(R.string.hero_paused_caption),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = if (running) scheme.primary else scheme.onSurface,
             )
-            Text(
-                text = if (running) {
-                    stringResource(R.string.hero_speed_caption)
-                } else if (pausedAll && busy) {
-                    stringResource(R.string.hero_paused_caption)
-                } else {
-                    stringResource(R.string.hero_free_caption)
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-            )
+            if (running) {
+                Text(
+                    text = stringResource(R.string.hero_speed_caption),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
 
             AnimatedVisibility(visible = running && progress > 0f) {
                 Column {
