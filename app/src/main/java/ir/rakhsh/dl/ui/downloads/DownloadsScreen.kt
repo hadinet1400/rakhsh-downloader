@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.stickyHeader
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -429,100 +430,128 @@ fun DownloadsScreen(
                                 }
                             },
                         ),
+                        shape = RoundedCornerShape(20.dp),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                         icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                        text = { Text(stringResource(R.string.action_add)) },
+                        text = {
+                            Text(
+                                text = stringResource(R.string.action_add),
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        },
                     )
                 }
             }
         },
     ) { padding ->
-        Column(
+        val archiveOnly = state.filter == DownloadFilter.ALL && state.completedCount > 0
+        val showEmpty = state.items.isEmpty() && !state.loading && !archiveOnly
+
+        // One list for the whole page: the status card scrolls away with the rows, and the
+        // filters stay pinned under the title. Nothing jumps when the content changes.
+        LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
+            contentPadding = PaddingValues(bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(if (state.compact) 6.dp else 10.dp),
         ) {
             if (!selectionMode) {
-                HeroHeader(
-                    activeCount = (state.activeCount - state.queuedCount).coerceAtLeast(0),
-                    queuedCount = state.queuedCount,
-                    speedBps = state.totalSpeed,
-                    progress = state.activeProgress,
-                    freeSpaceBytes = freeSpace,
-                    pausedAll = state.pausedAll,
-                    waitingForSchedule = state.waitingForSchedule,
-                    onTogglePause = {
-                        if (state.pausedAll) viewModel.resumeAll() else viewModel.pauseAll()
-                    },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                )
-            }
-
-            if (state.waitingForSchedule && !selectionMode) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                ) {
-                    Text(
-                        text = stringResource(R.string.schedule_waiting),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                item(key = "hero") {
+                    HeroHeader(
+                        activeCount = (state.activeCount - state.queuedCount).coerceAtLeast(0),
+                        queuedCount = state.queuedCount,
+                        speedBps = state.totalSpeed,
+                        progress = state.activeProgress,
+                        freeSpaceBytes = freeSpace,
+                        pausedAll = state.pausedAll,
+                        waitingForSchedule = state.waitingForSchedule,
+                        onTogglePause = {
+                            if (state.pausedAll) viewModel.resumeAll() else viewModel.pauseAll()
+                        },
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
                     )
                 }
             }
 
+            if (state.waitingForSchedule && !selectionMode) {
+                item(key = "schedule") {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.schedule_waiting),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+            }
+
             if (!selectionMode) {
-                FilterRow(
-                    selected = state.filter,
-                    counts = state.filterCounts,
-                    onSelect = viewModel::setFilter,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
+                stickyHeader(key = "filters") {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.background),
+                    ) {
+                        FilterRow(
+                            selected = state.filter,
+                            counts = state.filterCounts,
+                            onSelect = viewModel::setFilter,
+                            modifier = Modifier.padding(vertical = 6.dp),
+                        )
+                        if (state.categoryCounts.size > 1) {
+                            CategoryRow(
+                                counts = state.categoryCounts,
+                                selected = state.category,
+                                onSelect = viewModel::setCategory,
+                                modifier = Modifier.padding(bottom = 6.dp),
+                            )
+                        }
+                    }
+                }
             }
 
-            if (state.categoryCounts.size > 1 && !selectionMode) {
-                CategoryRow(
-                    counts = state.categoryCounts,
-                    selected = state.category,
-                    onSelect = viewModel::setCategory,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-            }
-
-            // A queue whose only rows are finished is not empty: the archive row below still
-            // has to be reachable.
-            val archiveOnly = state.filter == DownloadFilter.ALL && state.completedCount > 0
-            if (state.items.isEmpty() && !state.loading && !archiveOnly) {
-                val emptyTitle = when (state.filter) {
-                    DownloadFilter.ACTIVE -> R.string.empty_active_title
-                    DownloadFilter.PAUSED -> R.string.empty_paused_title
-                    DownloadFilter.FAILED -> R.string.empty_failed_title
-                    DownloadFilter.ALL -> R.string.empty_title
+            if (showEmpty) {
+                item(key = "empty") {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(380.dp),
+                    ) {
+                        val emptyTitle = when (state.filter) {
+                            DownloadFilter.ACTIVE -> R.string.empty_active_title
+                            DownloadFilter.PAUSED -> R.string.empty_paused_title
+                            DownloadFilter.FAILED -> R.string.empty_failed_title
+                            DownloadFilter.ALL -> R.string.empty_title
+                        }
+                        val emptySubtitle = when (state.filter) {
+                            DownloadFilter.ACTIVE -> R.string.empty_active_subtitle
+                            DownloadFilter.PAUSED -> R.string.empty_paused_subtitle
+                            DownloadFilter.FAILED -> R.string.empty_failed_subtitle
+                            DownloadFilter.ALL -> R.string.empty_subtitle
+                        }
+                        EmptyState(
+                            title = stringResource(emptyTitle),
+                            subtitle = stringResource(emptySubtitle),
+                            actionLabel = stringResource(R.string.empty_cta),
+                            onAction = onAddClick,
+                        )
+                    }
                 }
-                val emptySubtitle = when (state.filter) {
-                    DownloadFilter.ACTIVE -> R.string.empty_active_subtitle
-                    DownloadFilter.PAUSED -> R.string.empty_paused_subtitle
-                    DownloadFilter.FAILED -> R.string.empty_failed_subtitle
-                    DownloadFilter.ALL -> R.string.empty_subtitle
-                }
-                EmptyState(
-                    title = stringResource(emptyTitle),
-                    subtitle = stringResource(emptySubtitle),
-                    actionLabel = stringResource(R.string.empty_cta),
-                    onAction = onAddClick,
-                )
             } else {
-                LazyColumn(
-                    state = listState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (state.compact) 6.dp else 10.dp),
-                ) {
-                    // The archive control sits above the rows, where the eye starts.
-                    if (state.filter == DownloadFilter.ALL && state.completedCount > 0) {
-                        item(key = "finished-toggle") {
+                // The archive control sits above the rows, where the eye starts.
+                if (state.filter == DownloadFilter.ALL && state.completedCount > 0) {
+                    item(key = "finished-toggle") {
+                        Box(Modifier.padding(horizontal = 16.dp)) {
                             FinishedToggle(
                                 count = state.completedCount,
                                 shown = state.showCompleted,
@@ -530,38 +559,40 @@ fun DownloadsScreen(
                             )
                         }
                     }
+                }
 
-                    items(items = state.items, key = { it.id }) { item ->
-                        DownloadRow(
-                            modifier = Modifier.animateItem(),
-                            item = item,
-                            selected = selection.contains(item.id),
-                            selecting = selectionMode,
-                            onLongPress = {
-                                if (selectionMode) {
-                                    if (selection.contains(item.id)) selection.remove(item.id) else selection.add(item.id)
-                                    if (selection.isEmpty()) selectionMode = false
-                                } else {
-                                    selectionMode = true
-                                    selection.add(item.id)
-                                }
-                            },
-                            onOpen = { onOpenDetail(item.id) },
-                            onPause = { viewModel.pause(item.id) },
-                            onResume = { viewModel.resume(item.id) },
-                            onRetry = { viewModel.retry(item.id) },
-                            onCancel = { viewModel.cancel(item.id) },
-                            onDelete = { pendingDelete = item },
-                            onRedownload = { viewModel.redownload(item) },
-                            onOpenFile = {
-                                if (item.status == DownloadStatus.COMPLETED) {
-                                    viewModel.openFile(item.id)
-                                }
-                            },
-                            onShowInFolder = { viewModel.showInFolder(item.id) },
-                            compact = state.compact,
-                        )
-                    }
+                items(items = state.items, key = { it.id }) { item ->
+                    DownloadRow(
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .animateItem(),
+                        item = item,
+                        selected = selection.contains(item.id),
+                        selecting = selectionMode,
+                        onLongPress = {
+                            if (selectionMode) {
+                                if (selection.contains(item.id)) selection.remove(item.id) else selection.add(item.id)
+                                if (selection.isEmpty()) selectionMode = false
+                            } else {
+                                selectionMode = true
+                                selection.add(item.id)
+                            }
+                        },
+                        onOpen = { onOpenDetail(item.id) },
+                        onPause = { viewModel.pause(item.id) },
+                        onResume = { viewModel.resume(item.id) },
+                        onRetry = { viewModel.retry(item.id) },
+                        onCancel = { viewModel.cancel(item.id) },
+                        onDelete = { pendingDelete = item },
+                        onRedownload = { viewModel.redownload(item) },
+                        onOpenFile = {
+                            if (item.status == DownloadStatus.COMPLETED) {
+                                viewModel.openFile(item.id)
+                            }
+                        },
+                        onShowInFolder = { viewModel.showInFolder(item.id) },
+                        compact = state.compact,
+                    )
                 }
             }
         }
