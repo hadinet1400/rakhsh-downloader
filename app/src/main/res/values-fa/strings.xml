@@ -494,10 +494,7 @@
     <string name="support_copy_email_hint">برای فرستادن از هر برنامه‌ای</string>
     <string name="about_app_info">اطلاعات برنامه</string>
     <string name="about_version_label">نسخه</string>
-    <string name="about_package">شناسهٔ بسته</string>
     <string name="about_license_value">MIT</string>
-    <string name="about_credits">سپاس</string>
-    <string name="about_credits_body">فونت وزیرمتن با اجازهٔ سازندگانش. ساخته‌شده برای کسانی که زیاد دانلود می‌کنند.</string>
     <string name="hero_paused_caption">متوقف شده</string>
     <string name="privacy_s6_title">پاک کردن داده‌ها</string>
     <string name="privacy_s6_body">با حذف برنامه، همهٔ داده‌های رخش پاک می‌شود. فایل‌های دانلودشده در پوشهٔ Downloads می‌مانند و پاک نمی‌شوند؛ آن‌ها مال خودت هستند.</string>
@@ -508,4 +505,7 @@
     <string name="section_about_support">درباره و پشتیبانی</string>
     <string name="menu_about_summary">نسخه، تماس با ما و راه‌های ارتباطی</string>
     <string name="action_open_download_folder">باز کردن پوشهٔ دانلود</string>
+    <string name="about_us_title">دربارهٔ ما</string>
+    <string name="about_us_body">رخش را برای یک درد ساده ساختیم: دانلودی که نصفه می‌ماند. خیلی از دانلودرها روی اتصال ضعیف زمین می‌خورند، اسم فایل را درست نمی‌فهمند یا بعد از قطع شدن از صفر شروع می‌کنند. رخش از همان بایتی که قطع شد ادامه می‌دهد، لینک را قبل از شروع می‌سنجد و اسم و حجم واقعی فایل را نشان می‌دهد.</string>
+    <string name="about_us_body2">اسمش از اسب رستم در شاهنامه آمده؛ تند و وفادار. برنامه بدون تبلیغ، بدون حساب کاربری و بدون فرستادن داده به جایی ساخته شده و همین‌طور می‌ماند.</string>
 </resources>

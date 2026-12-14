@@ -494,10 +494,7 @@
     <string name="support_copy_email_hint">To send from any app</string>
     <string name="about_app_info">App information</string>
     <string name="about_version_label">Version</string>
-    <string name="about_package">Package name</string>
     <string name="about_license_value">MIT</string>
-    <string name="about_credits">Credits</string>
-    <string name="about_credits_body">Vazirmatn font by its authors. Made for people who download a lot.</string>
     <string name="hero_paused_caption">Paused</string>
     <string name="privacy_s6_title">Deleting data</string>
     <string name="privacy_s6_body">Uninstalling the app removes all of Rakhsh\'s data. Downloaded files stay in your Downloads folder — they are yours.</string>
@@ -508,4 +505,7 @@
     <string name="section_about_support">About and support</string>
     <string name="menu_about_summary">Version, contact and ways to reach us</string>
     <string name="action_open_download_folder">Open download folder</string>
+    <string name="about_us_title">About us</string>
+    <string name="about_us_body">Rakhsh was built for one simple pain: a download that stops halfway. Plenty of downloaders fall over on a weak connection, guess the file name wrong, or start again from zero after a drop. Rakhsh continues from the exact byte it reached, checks a link before starting, and shows the real name and size.</string>
+    <string name="about_us_body2">The name comes from Rustam\'s horse in the Shahnameh: fast and loyal. The app has no ads, no account, and sends nothing anywhere — and it stays that way.</string>
 </resources>

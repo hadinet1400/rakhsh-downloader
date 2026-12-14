@@ -28,6 +28,9 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -1059,6 +1062,7 @@ fun AboutSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     val viewModel = rememberSettingsViewModel(container)
     val context = LocalContext.current
     var showReset by remember { mutableStateOf(false) }
+    var aboutOpen by remember { mutableStateOf(false) }
 
     val version = remember(context) {
         runCatching {
@@ -1103,6 +1107,58 @@ fun AboutSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                    }
+                }
+            }
+
+            // The story of the app, folded away until someone asks for it.
+            item {
+                SettingsCard(title = null) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { aboutOpen = !aboutOpen }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ir.rakhsh.dl.ui.components.IconTile(
+                                icon = Icons.Filled.Info,
+                                tint = MaterialTheme.colorScheme.primary,
+                                size = 38.dp,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(R.string.about_us_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                imageVector = if (aboutOpen) {
+                                    Icons.Filled.KeyboardArrowUp
+                                } else {
+                                    Icons.Filled.KeyboardArrowDown
+                                },
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        androidx.compose.animation.AnimatedVisibility(visible = aboutOpen) {
+                            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                                Text(
+                                    text = stringResource(R.string.about_us_body),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = stringResource(R.string.about_us_body2),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -1156,28 +1212,13 @@ fun AboutSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     )
                     HorizontalDivider()
                     InfoRow(
-                        label = stringResource(R.string.about_package),
-                        value = context.packageName,
-                    )
-                    HorizontalDivider()
-                    InfoRow(
                         label = stringResource(R.string.about_license),
                         value = stringResource(R.string.about_license_value),
                     )
                 }
             }
 
-            item {
-                SettingsCard(title = stringResource(R.string.about_credits)) {
-                    Text(
-                        text = stringResource(R.string.about_credits_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-            }
-
+            // Right after the facts, before anything the eye has to scroll for.
             item {
                 SettingsCard(title = stringResource(R.string.section_danger)) {
                     TextButton(onClick = { showReset = true }) {
