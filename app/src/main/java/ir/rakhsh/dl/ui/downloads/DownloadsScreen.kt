@@ -3,7 +3,11 @@ package ir.rakhsh.dl.ui.downloads
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -65,11 +70,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,6 +104,7 @@ import ir.rakhsh.dl.ui.components.DownloadRow
 import ir.rakhsh.dl.ui.components.HeroHeader
 import ir.rakhsh.dl.ui.components.IconTile
 import ir.rakhsh.dl.ui.components.EmptyState
+import ir.rakhsh.dl.storage.DownloadsFolder
 import ir.rakhsh.dl.util.extractFirstUrl
 import ir.rakhsh.dl.util.formatSpeed
 
@@ -119,6 +131,7 @@ fun DownloadsScreen(
     var confirmDeleteAll by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
     val clipboard = LocalClipboardManager.current
     val selection = remember { mutableStateListOf<Long>() }
     var selectionMode by remember { mutableStateOf(false) }
@@ -264,21 +277,15 @@ fun DownloadsScreen(
             } else if (searchActive) {
                 TopAppBar(
                     title = {
-                        OutlinedTextField(
-                            value = state.query,
-                            onValueChange = viewModel::setQuery,
-                            placeholder = { Text(stringResource(R.string.search_hint)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                        SearchField(
+                            query = state.query,
+                            onQueryChange = viewModel::setQuery,
+                            onClose = {
+                                viewModel.setQuery("")
+                                searchActive = false
+                                focusManager.clearFocus()
+                            },
                         )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = {
-                            viewModel.setQuery("")
-                            searchActive = false
-                        }) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_close))
-                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background,
@@ -288,10 +295,12 @@ fun DownloadsScreen(
                 TopAppBar(
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconTile(
-                                icon = Icons.Filled.Download,
-                                tint = MaterialTheme.colorScheme.primary,
-                                size = 36.dp,
+                            Image(
+                                painter = painterResource(R.drawable.ic_launcher_store),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(11.dp)),
                             )
                             Spacer(Modifier.width(10.dp))
                             Column {
@@ -384,7 +393,7 @@ fun DownloadsScreen(
                                     },
                                     onClick = {
                                         menuOpen = false
-                                        scope.launch { openDownloadFolder(context, container) }
+                                        scope.launch { openDownloadsFolder(context, container, snackbar) }
                                     },
                                 )
                                 DropdownMenuItem(
@@ -444,7 +453,9 @@ fun DownloadsScreen(
             }
         },
     ) { padding ->
-        val archiveOnly = state.filter == DownloadFilter.ALL && state.completedCount > 0
+        val archiveOnly = state.filter == DownloadFilter.ALL &&
+            state.completedCount > 0 &&
+            state.query.isBlank()
         val showEmpty = state.items.isEmpty() && !state.loading && !archiveOnly
 
         // One list for the whole page: the status card scrolls away with the rows, and the
@@ -519,6 +530,17 @@ fun DownloadsScreen(
                 }
             }
 
+            if (state.query.isNotBlank()) {
+                item(key = "search-summary") {
+                    Text(
+                        text = stringResource(R.string.search_results, state.items.size, state.query.trim()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                }
+            }
+
             if (showEmpty) {
                 item(key = "empty") {
                     Box(
@@ -526,13 +548,17 @@ fun DownloadsScreen(
                             .fillMaxWidth()
                             .height(380.dp),
                     ) {
-                        val emptyTitle = when (state.filter) {
+                        val emptyTitle = if (state.query.isNotBlank()) {
+                            R.string.search_no_results
+                        } else when (state.filter) {
                             DownloadFilter.ACTIVE -> R.string.empty_active_title
                             DownloadFilter.PAUSED -> R.string.empty_paused_title
                             DownloadFilter.FAILED -> R.string.empty_failed_title
                             DownloadFilter.ALL -> R.string.empty_title
                         }
-                        val emptySubtitle = when (state.filter) {
+                        val emptySubtitle = if (state.query.isNotBlank()) {
+                            R.string.search_no_results_hint
+                        } else when (state.filter) {
                             DownloadFilter.ACTIVE -> R.string.empty_active_subtitle
                             DownloadFilter.PAUSED -> R.string.empty_paused_subtitle
                             DownloadFilter.FAILED -> R.string.empty_failed_subtitle
@@ -835,55 +861,106 @@ private fun categoryLabel(category: Category): String = when (category) {
     Category.OTHER -> stringResource(R.string.category_other)
 }
 
-/**
- * Opens the folder where downloads are saved, in the system file manager. A user-picked SAF
- * tree wins; otherwise the Downloads/<folder> path is handed to DocumentsUI.
- */
-private suspend fun openDownloadFolder(context: android.content.Context, container: AppContainer) {
-    val settings = container.settings.settings.first()
+/** Search is the whole screen's job, so the field is a soft pill instead of a form input. */
+@Composable
+private fun SearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
 
-    val opened = runCatching {
-        val intent = if (settings.downloadTreeUri.isNotBlank()) {
-            val treeUri = android.net.Uri.parse(settings.downloadTreeUri)
-            val docId = android.provider.DocumentsContract.getTreeDocumentId(treeUri)
-            android.content.Intent(android.content.Intent.ACTION_VIEW)
-                .setDataAndType(
-                    android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, docId),
-                    "vnd.android.document/directory",
-                )
-        } else {
-            val folder = settings.downloadFolder.ifBlank { "Rakhsh" }
-            android.content.Intent(android.content.Intent.ACTION_VIEW)
-                .setDataAndType(
-                    android.provider.DocumentsContract.buildDocumentUri(
-                        "com.android.externalstorage.documents",
-                        "primary:Download/$folder",
-                    ),
-                    "vnd.android.document/directory",
-                )
-        }
-        context.startActivity(
-            intent.addFlags(
-                android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            ),
-        )
-    }.isSuccess
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
-    if (!opened) {
-        // A launcher without a directory handler: fall back to the plain Downloads root.
-        runCatching {
-            context.startActivity(
-                android.content.Intent(android.content.Intent.ACTION_VIEW)
-                    .setDataAndType(
-                        android.provider.DocumentsContract.buildDocumentUri(
-                            "com.android.externalstorage.documents",
-                            "primary:Download",
-                        ),
-                        "vnd.android.document/directory",
-                    )
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = scheme.surfaceVariant.copy(alpha = 0.6f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(end = 6.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .height(48.dp)
+                .padding(start = 14.dp, end = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
             )
+            Spacer(Modifier.width(8.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
+                cursorBrush = SolidColor(scheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(focus),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.search_hint),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                maxLines = 1,
+                            )
+                        }
+                        inner()
+                    }
+                },
+            )
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.search_clear),
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+            }
+            IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.search_close),
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
         }
+    }
+}
+
+/**
+ * Opens the download folder in whatever file manager the phone has. When nothing at all
+ * accepts the folder, its path is copied so the trip is not wasted.
+ */
+private suspend fun openDownloadsFolder(
+    context: android.content.Context,
+    container: AppContainer,
+    snackbar: SnackbarHostState,
+) {
+    val settings = container.settings.settings.first()
+    val folder = settings.downloadFolder.ifBlank { "Rakhsh" }
+    val opened = DownloadsFolder.open(context, settings.downloadTreeUri, folder)
+    if (!opened) {
+        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+        clipboard?.setPrimaryClip(
+            android.content.ClipData.newPlainText("folder", "Download/$folder"),
+        )
+        snackbar.showSnackbar(context.getString(R.string.folder_path_copied))
     }
 }
