@@ -13,6 +13,7 @@ okhttp = "4.12.0"
 datastore = "1.1.1"
 coroutines = "1.9.0"
 junit = "4.13.2"
+orgjson = "20240303"
 biometric = "1.1.0"
 
 [libraries]
@@ -42,6 +43,7 @@ androidx-biometric = { group = "androidx.biometric", name = "biometric", version
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+orgjson = { group = "org.json", name = "json", version.ref = "orgjson" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
