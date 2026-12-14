@@ -162,6 +162,9 @@ class DownloadManager(
                 priority = request.priority,
                 speedLimitKbps = request.speedLimitKbps,
                 treeUri = treeUri,
+                userAgent = request.userAgent?.takeIf { it.isNotBlank() },
+                referer = request.referer?.takeIf { it.isNotBlank() },
+                cookies = request.cookies?.takeIf { it.isNotBlank() },
             ),
         )
         pump()
@@ -307,8 +310,18 @@ class DownloadManager(
     /** The queue only moves inside the allowed window and, if asked, while charging. */
     private fun scheduleReady(config: AppSettings): Boolean {
         if (!config.scheduleEnabled) return true
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val inWindow = SchedulePolicy.isWithinWindow(
+        val now = Calendar.getInstance()
+        val hour = now.get(Calendar.HOUR_OF_DAY)
+        // Calendar counts Sunday as 1; the settings use ISO, Monday first.
+        val dayOfWeek = (now.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1
+        val dayAllowed = SchedulePolicy.isDayAllowed(
+            days = config.scheduleDays,
+            startHour = config.scheduleStartHour,
+            endHour = config.scheduleEndHour,
+            dayOfWeek = dayOfWeek,
+            hour = hour,
+        )
+        val inWindow = dayAllowed && SchedulePolicy.isWithinWindow(
             startHour = config.scheduleStartHour,
             endHour = config.scheduleEndHour,
             hour = hour,
@@ -543,7 +556,13 @@ class DownloadManager(
             .let { if (it.endsWith(".$extension", ignoreCase = true)) it else "$it.$extension" }
 
         try {
-            val handle = storage.openNew(name, mime, entity.category, entity.treeUri)
+            val handle = storage.openNew(
+                name,
+                mime,
+                entity.category,
+                entity.treeUri,
+                host = runCatching { java.net.URI(entity.url).host }.getOrNull(),
+            )
             merged.inputStream().use { input ->
                 var position = 0L
                 val buffer = ByteArray(256 * 1024)

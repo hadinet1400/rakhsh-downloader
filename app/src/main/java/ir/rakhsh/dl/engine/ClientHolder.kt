@@ -1,0 +1,72 @@
+package ir.rakhsh.dl.engine
+
+import java.net.InetSocketAddress
+import java.net.Proxy
+import ir.rakhsh.dl.data.prefs.ProxyConfig
+import ir.rakhsh.dl.data.prefs.ProxyType
+import ir.rakhsh.dl.data.prefs.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import okhttp3.Credentials
+import okhttp3.OkHttpClient
+
+/**
+ * Hands out an [OkHttpClient] that already carries the user's proxy settings.
+ *
+ * OkHttp cannot change a proxy on a live client, but `newBuilder()` shares the connection
+ * pool and dispatcher, so rebuilding one on a settings change is cheap. The proxy is read
+ * once at start-up and then kept in sync, so a download never blocks on DataStore.
+ */
+class ClientHolder(
+    private val base: OkHttpClient,
+    private val settings: SettingsRepository,
+) {
+    @Volatile
+    private var proxy: ProxyConfig = ProxyConfig()
+
+    @Volatile
+    private var client: OkHttpClient = base
+
+    init {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        scope.launch {
+            settings.settings.collect { current ->
+                applyProxy(current.proxy)
+            }
+        }
+        scope.launch {
+            // Seed synchronously enough for the first download started immediately after launch.
+            applyProxy(settings.settings.first().proxy)
+        }
+    }
+
+    private fun applyProxy(config: ProxyConfig) {
+        if (config.key == proxy.key) return
+        proxy = config
+        client = if (!config.enabled) {
+            base
+        } else {
+            val type = if (config.type == ProxyType.SOCKS) Proxy.Type.SOCKS else Proxy.Type.HTTP
+            base.newBuilder()
+                .proxy(Proxy(type, InetSocketAddress(config.host.trim(), config.port)))
+                .apply {
+                    if (config.type == ProxyType.HTTP && config.user.isNotBlank()) {
+                        proxyAuthenticator { _, response ->
+                            response.request.newBuilder()
+                                .header(
+                                    "Proxy-Authorization",
+                                    Credentials.basic(config.user, config.password),
+                                )
+                                .build()
+                        }
+                    }
+                }
+                .build()
+        }
+    }
+
+    fun get(): OkHttpClient = client
+}

@@ -95,4 +95,8 @@ data class DownloadRequest(
     val knownRanges: Boolean = false,
     val knownEtag: String? = null,
     val knownLastModified: String? = null,
+    /** Optional per-download server profile; blank means "use the global settings". */
+    val userAgent: String? = null,
+    val referer: String? = null,
+    val cookies: String? = null,
 )

@@ -14,7 +14,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
+import ir.rakhsh.dl.engine.ClientHolder
 import okhttp3.Request
 
 data class HlsProgress(
@@ -31,7 +31,7 @@ data class HlsProgress(
  */
 class HlsDownloader(
     private val context: Context,
-    private val client: OkHttpClient,
+    private val clients: ClientHolder,
 ) {
 
     suspend fun download(
@@ -91,7 +91,7 @@ class HlsDownloader(
     }
 
     private fun fetchText(url: String, userAgent: String?): String =
-        client.newCall(build(url, userAgent).build()).execute().use { response ->
+        clients.get().newCall(build(url, userAgent).build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             response.body?.string() ?: throw IOException("Empty playlist")
         }
@@ -103,7 +103,7 @@ class HlsDownloader(
         keyMutex: Mutex,
     ): ByteArray {
         val raw = withContext(Dispatchers.IO) {
-            client.newCall(build(segment.url, userAgent).build()).execute().use { response ->
+            clients.get().newCall(build(segment.url, userAgent).build()).execute().use { response ->
                 if (!response.isSuccessful) {
                     throw IOException("HTTP ${response.code} for segment ${segment.sequence}")
                 }
@@ -116,7 +116,7 @@ class HlsDownloader(
 
         // Keys are shared across segments; fetch each once.
         val keyBytes = keyMutex.withLock { keys[key.uri] } ?: withContext(Dispatchers.IO) {
-            client.newCall(build(key.uri, userAgent).build()).execute().use { response ->
+            clients.get().newCall(build(key.uri, userAgent).build()).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("Could not fetch the segment key")
                 response.body?.bytes() ?: ByteArray(0)
             }

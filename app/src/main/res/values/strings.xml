@@ -441,4 +441,49 @@
     <string name="privacy_s5_title">Security</string>
     <string name="privacy_s5_body">The app-lock PIN is stored only as a hash, never as the digits themselves. Files stay in the phone\'s Downloads folder and are never uploaded anywhere.</string>
     <string name="menu_privacy_summary">What data is collected and where it goes</string>
+    <string name="section_capture">Link capture</string>
+    <string name="pref_quick_capture">Quick add from share</string>
+    <string name="pref_quick_capture_desc">A link shared from any browser goes straight to the queue without opening the form.</string>
+    <string name="quick_capture_hint">In any browser, tap Share and pick Rakhsh. The download starts immediately.</string>
+
+    <string name="section_proxy">Proxy</string>
+    <string name="pref_proxy_type">Proxy type</string>
+    <string name="proxy_off">No proxy</string>
+    <string name="proxy_http">HTTP</string>
+    <string name="proxy_socks">SOCKS5</string>
+    <string name="proxy_host">Server address</string>
+    <string name="proxy_port">Port</string>
+    <string name="proxy_user_optional">Username (optional)</string>
+    <string name="proxy_password">Password</string>
+    <string name="proxy_hint">All downloads and browsing go through this proxy. If it stops working, try "No proxy".</string>
+
+    <string name="day_mon">Mon</string>
+    <string name="day_tue">Tue</string>
+    <string name="day_wed">Wed</string>
+    <string name="day_thu">Thu</string>
+    <string name="day_fri">Fri</string>
+    <string name="day_sat">Sat</string>
+    <string name="day_sun">Sun</string>
+    <string name="pref_schedule_days">Allowed days</string>
+    <string name="schedule_days_hint">A window like 22:00–06:00 belongs to the day it started on.</string>
+
+    <string name="section_site_folders">Folder per site</string>
+    <string name="site_folders_hint">Say where everything from one site should go. This rule beats the category folder.</string>
+    <string name="site_rule_host">Domain, e.g. example.com</string>
+    <string name="site_rule_folder">Folder name</string>
+    <string name="site_rule_new">Add a rule</string>
+
+    <string name="backup_lock_title">Protect the backup file</string>
+    <string name="backup_encrypt">Encrypt with a password</string>
+    <string name="backup_encrypt_desc">The file cannot be opened without the password; needed for cloud storage.</string>
+    <string name="backup_password_hint">Password</string>
+    <string name="backup_password_title">Backup password</string>
+    <string name="backup_needs_password">This backup is locked; enter its password.</string>
+
+    <string name="action_server_profile">Edit request</string>
+    <string name="server_profile_title">Server profile</string>
+    <string name="server_profile_hint">Some hosts only answer when the request looks like the page it came from. Changes apply from the next connection.</string>
+    <string name="server_profile_ua">Browser (User-Agent)</string>
+    <string name="server_profile_referer">Referer</string>
+    <string name="server_profile_cookies">Cookies</string>
 </resources>

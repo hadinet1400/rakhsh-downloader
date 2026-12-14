@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import ir.rakhsh.dl.data.model.DownloadRequest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -108,6 +109,18 @@ fun RakhshNavHost(container: AppContainer) {
 
     val locked by container.lock.locked.collectAsStateWithLifecycle()
 
+    /** Queues a link straight away, or shows the form when the user prefers to edit it. */
+    suspend fun offerLink(link: String) {
+        val quick = container.settings.settings.first().quickCapture
+        if (quick) {
+            // One tap in any browser's share sheet and the file is already downloading.
+            runCatching { container.manager.enqueue(DownloadRequest(url = link, priority = 1)) }
+        } else {
+            pendingUrl = link
+            showAddSheet = true
+        }
+    }
+
     LaunchedEffect(inbox) {
         val link = inbox ?: return@LaunchedEffect
         container.shareInbox.value = null
@@ -116,17 +129,14 @@ fun RakhshNavHost(container: AppContainer) {
             container.lock.holdLink(link)
             return@LaunchedEffect
         }
-        pendingUrl = link
-        showAddSheet = true
+        offerLink(link)
     }
 
     // Once the lock opens, whatever arrived meanwhile is offered normally.
     LaunchedEffect(locked) {
         if (locked) return@LaunchedEffect
         val held = container.lock.releaseLinks()
-        if (held.isEmpty()) return@LaunchedEffect
-        pendingUrl = held.first()
-        showAddSheet = true
+        held.forEach { offerLink(it) }
     }
 
     val showBottomBar = currentRoute in setOf(

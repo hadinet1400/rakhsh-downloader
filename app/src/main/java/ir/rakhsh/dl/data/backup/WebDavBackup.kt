@@ -5,7 +5,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
@@ -22,7 +21,7 @@ data class WebDavTarget(
  * Only Basic auth is offered because it is what Nextcloud, ownCloud and most NAS boxes use;
  * anything that needs OAuth would need a full browser flow.
  */
-class WebDavBackup(private val client: OkHttpClient) {
+class WebDavBackup(private val clients: ir.rakhsh.dl.engine.ClientHolder) {
 
     suspend fun upload(target: WebDavTarget, json: String): Int = withContext(Dispatchers.IO) {
         val request = Request.Builder()
@@ -31,7 +30,7 @@ class WebDavBackup(private val client: OkHttpClient) {
             .put(json.toRequestBody("application/json".toMediaType()))
             .build()
 
-        client.newCall(request).execute().use { response ->
+        clients.get().newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             response.code
         }
@@ -44,7 +43,7 @@ class WebDavBackup(private val client: OkHttpClient) {
             .get()
             .build()
 
-        client.newCall(request).execute().use { response ->
+        clients.get().newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             response.body?.string() ?: throw IOException("Empty response")
         }
@@ -59,7 +58,7 @@ class WebDavBackup(private val client: OkHttpClient) {
             .method("MKCOL", null)
             .build()
 
-        client.newCall(request).execute().use { response ->
+        clients.get().newCall(request).execute().use { response ->
             response.isSuccessful || response.code == 405
         }
     }

@@ -147,6 +147,22 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         container.settings.setDownloadTreeUri(uri)
     }
 
+    fun setProxy(config: ir.rakhsh.dl.data.prefs.ProxyConfig) = viewModelScope.launch {
+        container.settings.setProxy(config)
+    }
+
+    fun setQuickCapture(value: Boolean) = viewModelScope.launch {
+        container.settings.setQuickCapture(value)
+    }
+
+    fun setScheduleDays(days: Set<Int>) = viewModelScope.launch {
+        container.settings.setScheduleDays(days)
+    }
+
+    fun setSiteFolders(json: String) = viewModelScope.launch {
+        container.settings.setSiteFolders(json)
+    }
+
     fun setWebDav(url: String, user: String, password: String) = viewModelScope.launch {
         container.settings.setWebDav(url, user, password)
     }

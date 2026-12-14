@@ -88,6 +88,18 @@ interface DownloadDao {
         path: String?,
     )
 
+    /** Edits the per-download server profile; takes effect on the next connection. */
+    @Query(
+        "UPDATE downloads SET userAgent = :userAgent, referer = :referer, cookies = :cookies " +
+            "WHERE id = :id",
+    )
+    suspend fun updateProfile(
+        id: Long,
+        userAgent: String?,
+        referer: String?,
+        cookies: String?,
+    )
+
     @Query("UPDATE downloads SET status = 'QUEUED' WHERE status IN ('CONNECTING', 'DOWNLOADING')")
     suspend fun requeueStale()
 

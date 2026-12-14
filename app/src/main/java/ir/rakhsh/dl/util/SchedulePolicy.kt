@@ -11,6 +11,31 @@ import android.os.BatteryManager
  */
 object SchedulePolicy {
 
+    /**
+     * @return true when the window is open on [dayOfWeek].
+     *
+     * A window such as 22:00–06:00 is one night, not two: the hours after midnight belong to
+     * the day the window started. So on a night that only runs on Friday, 02:00 Saturday must
+     * still be allowed — which is why the day is checked with the "previous day" in mind when
+     * the hour is earlier than the end.
+     */
+    fun isDayAllowed(
+        days: Set<Int>,
+        startHour: Int,
+        endHour: Int,
+        dayOfWeek: Int,
+        hour: Int,
+    ): Boolean {
+        if (days.isEmpty() || days.size == 7) return true
+        val wraps = startHour != endHour && startHour > endHour
+        val effectiveDay = if (wraps && hour < endHour) {
+            if (dayOfWeek == 1) 7 else dayOfWeek - 1
+        } else {
+            dayOfWeek
+        }
+        return effectiveDay in days
+    }
+
     /** @return true when [hour] falls inside the window, wrapping across midnight if needed. */
     fun isWithinWindow(startHour: Int, endHour: Int, hour: Int): Boolean {
         val start = startHour.coerceIn(0, 23)

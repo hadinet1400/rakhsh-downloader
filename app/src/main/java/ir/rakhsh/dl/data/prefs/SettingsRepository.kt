@@ -21,6 +21,22 @@ enum class SortOrder { NEWEST, OLDEST, NAME, SIZE }
 
 enum class UserAgentMode { DEFAULT, DESKTOP, CUSTOM }
 
+enum class ProxyType { OFF, HTTP, SOCKS }
+
+/** A manual proxy, applied to every request the app makes. */
+data class ProxyConfig(
+    val type: ProxyType = ProxyType.OFF,
+    val host: String = "",
+    val port: Int = 8080,
+    val user: String = "",
+    val password: String = "",
+) {
+    val enabled: Boolean get() = type != ProxyType.OFF && host.isNotBlank() && port in 1..65535
+
+    /** Changes whenever something that affects the socket setup changes. */
+    val key: String get() = "$type|$host|$port|$user|$password"
+}
+
 /**
  * Ready-made tuning shown at the top of settings. Each one only touches the knobs that
  * decide how much of the phone a download may use.
@@ -72,6 +88,13 @@ data class AppSettings(
     val categoryFolders: Boolean = false,
     /** Persisted SAF tree; empty means "use Downloads/<downloadFolder>". */
     val downloadTreeUri: String = "",
+    val proxy: ProxyConfig = ProxyConfig(),
+    /** A link shared from another app goes straight to the queue instead of opening the sheet. */
+    val quickCapture: Boolean = true,
+    /** ISO weekdays (1 = Monday … 7 = Sunday) the schedule is allowed to run. */
+    val scheduleDays: Set<Int> = setOf(1, 2, 3, 4, 5, 6, 7),
+    /** Rules of "this domain goes into this sub-folder", as JSON. */
+    val siteFolders: String = "",
     val webDavUrl: String = "",
     val webDavUser: String = "",
     val webDavPassword: String = "",
@@ -123,6 +146,14 @@ class SettingsRepository(private val context: Context) {
         val FOLDER = stringPreferencesKey("download_folder")
         val CATEGORY_FOLDERS = booleanPreferencesKey("category_folders")
         val TREE_URI = stringPreferencesKey("download_tree_uri")
+        val PROXY_TYPE = stringPreferencesKey("proxy_type")
+        val PROXY_HOST = stringPreferencesKey("proxy_host")
+        val PROXY_PORT = intPreferencesKey("proxy_port")
+        val PROXY_USER = stringPreferencesKey("proxy_user")
+        val PROXY_PASS = stringPreferencesKey("proxy_pass")
+        val QUICK_CAPTURE = booleanPreferencesKey("quick_capture")
+        val SCHEDULE_DAYS = stringPreferencesKey("schedule_days")
+        val SITE_FOLDERS = stringPreferencesKey("site_folders")
         val WEBDAV_URL = stringPreferencesKey("webdav_url")
         val WEBDAV_USER = stringPreferencesKey("webdav_user")
         val WEBDAV_PASS = stringPreferencesKey("webdav_pass")
@@ -162,6 +193,21 @@ class SettingsRepository(private val context: Context) {
                 downloadFolder = p[Keys.FOLDER]?.takeIf { it.isNotBlank() } ?: "Rakhsh",
                 categoryFolders = p[Keys.CATEGORY_FOLDERS] ?: false,
                 downloadTreeUri = p[Keys.TREE_URI] ?: "",
+                proxy = ProxyConfig(
+                    type = enumOf(p[Keys.PROXY_TYPE], ProxyType.OFF),
+                    host = p[Keys.PROXY_HOST] ?: "",
+                    port = p[Keys.PROXY_PORT] ?: 8080,
+                    user = p[Keys.PROXY_USER] ?: "",
+                    password = p[Keys.PROXY_PASS] ?: "",
+                ),
+                quickCapture = p[Keys.QUICK_CAPTURE] ?: true,
+                scheduleDays = (p[Keys.SCHEDULE_DAYS] ?: "1,2,3,4,5,6,7")
+                    .split(',')
+                    .mapNotNull { it.trim().toIntOrNull() }
+                    .filter { it in 1..7 }
+                    .toSet()
+                    .ifEmpty { setOf(1, 2, 3, 4, 5, 6, 7) },
+                siteFolders = p[Keys.SITE_FOLDERS] ?: "",
                 webDavUrl = p[Keys.WEBDAV_URL] ?: "",
                 webDavUser = p[Keys.WEBDAV_USER] ?: "",
                 webDavPassword = p[Keys.WEBDAV_PASS] ?: "",
@@ -235,6 +281,23 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setDownloadTreeUri(value: String) = edit { it[Keys.TREE_URI] = value }
 
+    suspend fun setProxy(config: ProxyConfig) = edit {
+        it[Keys.PROXY_TYPE] = config.type.name
+        it[Keys.PROXY_HOST] = config.host.trim().take(120)
+        it[Keys.PROXY_PORT] = config.port.coerceIn(1, 65535)
+        it[Keys.PROXY_USER] = config.user.take(120)
+        it[Keys.PROXY_PASS] = config.password.take(200)
+    }
+
+    suspend fun setQuickCapture(value: Boolean) = edit { it[Keys.QUICK_CAPTURE] = value }
+
+    suspend fun setScheduleDays(days: Set<Int>) = edit {
+        val clean = days.filter { it in 1..7 }.sorted()
+        it[Keys.SCHEDULE_DAYS] = (clean.ifEmpty { listOf(1, 2, 3, 4, 5, 6, 7) }).joinToString(",")
+    }
+
+    suspend fun setSiteFolders(json: String) = edit { it[Keys.SITE_FOLDERS] = json.take(4000) }
+
     suspend fun setWebDav(url: String, user: String, password: String) = edit {
         it[Keys.WEBDAV_URL] = url.trim()
         it[Keys.WEBDAV_USER] = user.trim()
@@ -276,6 +339,14 @@ class SettingsRepository(private val context: Context) {
         p[Keys.FOLDER] = value.downloadFolder
         p[Keys.CATEGORY_FOLDERS] = value.categoryFolders
         p[Keys.TREE_URI] = value.downloadTreeUri
+        p[Keys.PROXY_TYPE] = value.proxy.type.name
+        p[Keys.PROXY_HOST] = value.proxy.host
+        p[Keys.PROXY_PORT] = value.proxy.port
+        p[Keys.PROXY_USER] = value.proxy.user
+        p[Keys.PROXY_PASS] = value.proxy.password
+        p[Keys.QUICK_CAPTURE] = value.quickCapture
+        p[Keys.SCHEDULE_DAYS] = value.scheduleDays.sorted().joinToString(",")
+        p[Keys.SITE_FOLDERS] = value.siteFolders
         p[Keys.WEBDAV_URL] = value.webDavUrl
         p[Keys.WEBDAV_USER] = value.webDavUser
         p[Keys.WEBDAV_PASS] = value.webDavPassword

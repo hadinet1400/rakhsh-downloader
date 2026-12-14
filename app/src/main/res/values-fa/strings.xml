@@ -441,4 +441,49 @@
     <string name="privacy_s5_title">امنیت</string>
     <string name="privacy_s5_body">رمز قفل برنامه فقط به‌صورت هش ذخیره می‌شود، نه خودِ رقم‌ها. فایل‌ها در پوشهٔ Downloads گوشی می‌مانند و به هیچ جای دیگری فرستاده نمی‌شوند.</string>
     <string name="menu_privacy_summary">چه داده‌ای جمع می‌شود و کجا می‌رود</string>
+    <string name="section_capture">گرفتن لینک</string>
+    <string name="pref_quick_capture">افزودن سریع از اشتراک</string>
+    <string name="pref_quick_capture_desc">لینکی که از مرورگر یا هر برنامهٔ دیگر به رخش بدهی، بدون باز شدن فرم مستقیم به صف برود.</string>
+    <string name="quick_capture_hint">در هر مرورگری روی «اشتراک‌گذاری» بزن و رخش را انتخاب کن. دانلود همان لحظه شروع می‌شود.</string>
+
+    <string name="section_proxy">پروکسی</string>
+    <string name="pref_proxy_type">نوع پروکسی</string>
+    <string name="proxy_off">بدون پروکسی</string>
+    <string name="proxy_http">HTTP</string>
+    <string name="proxy_socks">SOCKS5</string>
+    <string name="proxy_host">نشانی سرور</string>
+    <string name="proxy_port">درگاه</string>
+    <string name="proxy_user_optional">نام کاربری (اختیاری)</string>
+    <string name="proxy_password">گذرواژه</string>
+    <string name="proxy_hint">همهٔ دانلودها و مرور از همین پروکسی رد می‌شوند. اگر قطع شود، بیلد بعدی را با گزینهٔ «بدون پروکسی» امتحان کن.</string>
+
+    <string name="day_mon">دوشنبه</string>
+    <string name="day_tue">سه‌شنبه</string>
+    <string name="day_wed">چهارشنبه</string>
+    <string name="day_thu">پنجشنبه</string>
+    <string name="day_fri">جمعه</string>
+    <string name="day_sat">شنبه</string>
+    <string name="day_sun">یکشنبه</string>
+    <string name="pref_schedule_days">روزهای مجاز</string>
+    <string name="schedule_days_hint">بازهٔ شبانه‌ای مثل ۲۲ تا ۶، به روزی تعلق دارد که شروع شده است.</string>
+
+    <string name="section_site_folders">پوشهٔ هر سایت</string>
+    <string name="site_folders_hint">بگو هر چیزی که از یک سایت می‌آید کجا برود. این قاعده بر پوشهٔ دسته‌ها اولویت دارد.</string>
+    <string name="site_rule_host">دامنه، مثلاً example.com</string>
+    <string name="site_rule_folder">نام پوشه</string>
+    <string name="site_rule_new">افزودن قاعده</string>
+
+    <string name="backup_lock_title">محافظت از فایل پشتیبان</string>
+    <string name="backup_encrypt">رمزگذاری با گذرواژه</string>
+    <string name="backup_encrypt_desc">فایل پشتیبان بدون گذرواژه باز نمی‌شود؛ برای فرستادن به فضای ابری لازم است.</string>
+    <string name="backup_password_hint">گذرواژه</string>
+    <string name="backup_password_title">گذرواژهٔ پشتیبان</string>
+    <string name="backup_needs_password">این پشتیبان رمز دارد؛ گذرواژه را وارد کن.</string>
+
+    <string name="action_server_profile">ویرایش درخواست</string>
+    <string name="server_profile_title">پروفایل سرور</string>
+    <string name="server_profile_hint">بعضی سایت‌ها فقط وقتی جواب می‌دهند که درخواست شبیه همان صفحه‌ای باشد که لینک از آن آمده. تغییرها از اتصال بعدی اعمال می‌شوند.</string>
+    <string name="server_profile_ua">مرورگر (User-Agent)</string>
+    <string name="server_profile_referer">Referer</string>
+    <string name="server_profile_cookies">کوکی</string>
 </resources>

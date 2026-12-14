@@ -9,7 +9,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.OkHttpClient
 import okhttp3.Request
 
 data class ProbeResult(
@@ -21,7 +20,7 @@ data class ProbeResult(
     val fileName: String?,
 )
 
-class HttpProbe(private val client: OkHttpClient) {
+class HttpProbe(private val clients: ClientHolder) {
 
     /**
      * Asks the server about a link as fast as it can.
@@ -50,7 +49,7 @@ class HttpProbe(private val client: OkHttpClient) {
         }
 
     private fun headProbe(url: String, userAgent: String?): ProbeResult? {
-        client.newCall(request(url, userAgent).head().build()).execute().use { response ->
+        clients.get().newCall(request(url, userAgent).head().build()).execute().use { response ->
             val length = response.header("Content-Length")?.toLongOrNull() ?: -1L
             if (!response.isSuccessful || length <= 0) return null
             return ProbeResult(
@@ -66,7 +65,7 @@ class HttpProbe(private val client: OkHttpClient) {
 
     /** One byte of the file: the answer carries the total size even when HEAD is refused. */
     private fun rangeProbe(url: String, userAgent: String?): ProbeResult? {
-        client.newCall(
+        clients.get().newCall(
             request(url, userAgent)
                 .header("Range", "bytes=0-0")
                 .build(),

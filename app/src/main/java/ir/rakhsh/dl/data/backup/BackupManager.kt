@@ -14,6 +14,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** The file is password-protected and no (or a wrong) password was supplied. */
+class BackupLockedException : IllegalStateException("This backup needs a password")
+
 data class BackupSummary(
     val settingsRestored: Boolean = false,
     val queued: Int = 0,
@@ -34,21 +37,24 @@ class BackupManager(
 ) {
 
     /** Uploads the same JSON the file export writes, to the configured WebDAV folder. */
-    suspend fun uploadToWebDav(): Int {
+    suspend fun uploadToWebDav(password: String? = null): Int {
         val client = webDav ?: throw IllegalStateException("WebDAV is not available")
         val current = settings.settings.first()
         val target = webDavTarget(current)
-        val (json, count) = buildJson()
+        val (plain, count) = buildJson()
+        val json = password?.takeIf { it.isNotBlank() }
+            ?.let { BackupCipher.encrypt(plain, it) }
+            ?: plain
         client.ensureFolder(target)
         client.upload(target, json)
         return count
     }
 
     /** Pulls the backup from WebDAV and restores it exactly like a local file. */
-    suspend fun restoreFromWebDav(): BackupSummary {
+    suspend fun restoreFromWebDav(password: String? = null): BackupSummary {
         val client = webDav ?: throw IllegalStateException("WebDAV is not available")
         val current = settings.settings.first()
-        return importJson(client.download(webDavTarget(current)))
+        return importJson(client.download(webDavTarget(current)), password)
     }
 
     private fun webDavTarget(current: AppSettings): WebDavTarget {
@@ -62,8 +68,11 @@ class BackupManager(
         )
     }
 
-    suspend fun exportTo(uri: Uri): Int = withContext(Dispatchers.IO) {
-        val (json, count) = buildJson()
+    suspend fun exportTo(uri: Uri, password: String? = null): Int = withContext(Dispatchers.IO) {
+        val (plain, count) = buildJson()
+        val json = password?.takeIf { it.isNotBlank() }
+            ?.let { BackupCipher.encrypt(plain, it) }
+            ?: plain
         context.contentResolver.openOutputStream(uri)?.use { stream ->
             stream.write(json.toByteArray())
         } ?: throw IllegalStateException("Could not open the target file")
@@ -98,18 +107,28 @@ class BackupManager(
         root.toString(2) to downloads.size
     }
 
-    suspend fun importFrom(uri: Uri): BackupSummary = withContext(Dispatchers.IO) {
-        val text = context.contentResolver.openInputStream(uri)?.use { stream ->
+    suspend fun importFrom(uri: Uri): String = withContext(Dispatchers.IO) {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
             readBounded(stream, MAX_BYTES)
         } ?: throw IllegalStateException("Could not open the backup file")
-        importJson(text)
     }
 
+    /** True when the file is password-protected and still needs it. */
+    fun isLocked(text: String): Boolean = BackupCipher.isEncrypted(text)
+
     /** Restores from already-loaded JSON, used by WebDAV and by file import alike. */
-    suspend fun importJson(text: String): BackupSummary = withContext(Dispatchers.IO) {
+    suspend fun importJson(text: String, password: String? = null): BackupSummary =
+        withContext(Dispatchers.IO) {
+        val plain = if (BackupCipher.isEncrypted(text)) {
+            val pass = password?.takeIf { it.isNotBlank() }
+                ?: throw BackupLockedException()
+            BackupCipher.decrypt(text, pass)
+        } else {
+            text
+        }
 
         val current = settings.settings.first()
-        val root = JSONObject(text)
+        val root = JSONObject(plain)
         if (root.optString("format") != FORMAT) {
             throw IllegalArgumentException("Not a Rakhsh backup")
         }

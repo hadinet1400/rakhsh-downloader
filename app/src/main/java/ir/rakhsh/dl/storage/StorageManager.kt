@@ -57,11 +57,20 @@ class StorageManager(
     /** Current sub-folder under Downloads, kept in sync with settings by the container. */
     private val folderProvider: () -> String = { "Rakhsh" },
     private val categoryFoldersProvider: () -> Boolean = { false },
+    /** The current "this site goes into that folder" rules, as JSON. */
+    private val siteRulesProvider: () -> String = { "" },
 ) {
 
-    /** Full relative path for a file of [category], e.g. "Download/Rakhsh/Video". */
-    private fun relativeFolder(category: Category): String {
+    /**
+     * Full relative path for a file, e.g. "Download/Rakhsh/Video".
+     *
+     * A per-site rule wins over the category sub-folder: if the user said "YouTube goes into
+     * YouTube", that is more specific than "videos go into Video".
+     */
+    private fun relativeFolder(category: Category, host: String? = null): String {
         val base = folderProvider().ifBlank { "Rakhsh" }
+        val site = SiteFolders.folderFor(SiteFolders.parse(siteRulesProvider()), host)
+        if (site != null) return "$base/$site"
         return if (categoryFoldersProvider()) "$base/${category.folder}" else base
     }
 
@@ -88,6 +97,7 @@ class StorageManager(
         mime: String?,
         category: Category = Category.OTHER,
         treeUri: String? = null,
+        host: String? = null,
     ): TargetHandle {
         val safeName = sanitize(fileName)
         val type = mime ?: suggestedMime(safeName)
@@ -96,9 +106,9 @@ class StorageManager(
             // The tree was revoked (folder deleted or permission removed); fall back quietly.
         }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            openMediaStore(safeName, type, relativeFolder(category))
+            openMediaStore(safeName, type, relativeFolder(category, host))
         } else {
-            openLegacyFile(safeName, relativeFolder(category))
+            openLegacyFile(safeName, relativeFolder(category, host))
         }
     }
 

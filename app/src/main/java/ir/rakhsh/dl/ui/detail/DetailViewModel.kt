@@ -48,6 +48,17 @@ class DetailViewModel(
 
     fun cancel() = viewModelScope.launch { container.manager.cancel(id) }
 
+    /** Saves the per-download server profile; the next connection uses it. */
+    fun saveProfile(userAgent: String?, referer: String?, cookies: String?) =
+        viewModelScope.launch {
+            container.dao.updateProfile(
+                id = id,
+                userAgent = userAgent?.takeIf { it.isNotBlank() },
+                referer = referer?.takeIf { it.isNotBlank() },
+                cookies = cookies?.takeIf { it.isNotBlank() },
+            )
+        }
+
     fun delete(deleteFile: Boolean) = viewModelScope.launch {
         container.manager.delete(id, deleteFile)
     }

@@ -5,6 +5,7 @@ import ir.rakhsh.dl.data.db.DownloadDao
 import ir.rakhsh.dl.data.backup.BackupManager
 import ir.rakhsh.dl.data.db.RakhshDatabase
 import ir.rakhsh.dl.data.prefs.SettingsRepository
+import ir.rakhsh.dl.engine.ClientHolder
 import ir.rakhsh.dl.engine.DownloadEngine
 import ir.rakhsh.dl.engine.DownloadManager
 import ir.rakhsh.dl.engine.HttpProbe
@@ -38,12 +39,14 @@ class AppContainer(context: Context) {
     val settings: SettingsRepository by lazy { SettingsRepository(appContext) }
     private val folderHolder = java.util.concurrent.atomic.AtomicReference("Rakhsh")
     private val categoryFoldersHolder = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val siteRulesHolder = java.util.concurrent.atomic.AtomicReference("")
 
     val storage: StorageManager by lazy {
         StorageManager(
             context = appContext,
             folderProvider = { folderHolder.get() },
             categoryFoldersProvider = { categoryFoldersHolder.get() },
+            siteRulesProvider = { siteRulesHolder.get() },
         )
     }
     val notifier: Notifier by lazy { Notifier(appContext, lock.store) }
@@ -52,7 +55,10 @@ class AppContainer(context: Context) {
     val lock: AppLockController by lazy { AppLockController(appContext) }
     val network: NetworkState by lazy { NetworkState(appContext) }
 
-    val client: OkHttpClient by lazy {
+    /** Shared HTTP stack; the proxy is applied per request from the user's settings. */
+    val clients: ClientHolder by lazy { ClientHolder(baseClient, settings) }
+
+    private val baseClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(45, TimeUnit.SECONDS)
@@ -64,21 +70,21 @@ class AppContainer(context: Context) {
             .build()
     }
 
-    val probe: HttpProbe by lazy { HttpProbe(client) }
+    val probe: HttpProbe by lazy { HttpProbe(clients) }
 
     val engine: DownloadEngine by lazy {
-        DownloadEngine(client, probe, storage)
+        DownloadEngine(clients, probe, storage)
     }
 
     val manager: DownloadManager by lazy {
         DownloadManager(
             appContext, dao, settings, engine, storage, notifier, network, probe,
-            HlsDownloader(appContext, client),
-            DashDownloader(appContext, client),
+            HlsDownloader(appContext, clients),
+            DashDownloader(appContext, clients),
         )
     }
 
-    val webDav: WebDavBackup by lazy { WebDavBackup(client) }
+    val webDav: WebDavBackup by lazy { WebDavBackup(clients) }
 
     val backup: BackupManager by lazy {
         BackupManager(appContext, settings, dao, manager, webDav)
@@ -102,6 +108,7 @@ class AppContainer(context: Context) {
             settings.settings.collect { current ->
                 folderHolder.set(current.downloadFolder.ifBlank { "Rakhsh" })
                 categoryFoldersHolder.set(current.categoryFolders)
+                siteRulesHolder.set(current.siteFolders)
             }
         }
     }

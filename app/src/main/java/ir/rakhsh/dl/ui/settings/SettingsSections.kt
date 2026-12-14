@@ -5,15 +5,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -307,6 +311,52 @@ fun NotificationsSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     }
 }
 
+/** Monday-first weekday chips; a schedule can run only on the days that are switched on. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun DayPicker(days: Set<Int>, onToggle: (Int) -> Unit) {
+    val labels = listOf(
+        1 to R.string.day_mon,
+        2 to R.string.day_tue,
+        3 to R.string.day_wed,
+        4 to R.string.day_thu,
+        5 to R.string.day_fri,
+        6 to R.string.day_sat,
+        7 to R.string.day_sun,
+    )
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(
+            text = stringResource(R.string.pref_schedule_days),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            labels.forEach { (day, label) ->
+                androidx.compose.material3.FilterChip(
+                    selected = day in days,
+                    onClick = { onToggle(day) },
+                    label = {
+                        Text(
+                            text = stringResource(label),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    },
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.schedule_days_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 @Composable
 fun ScheduleSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     val viewModel = rememberSettingsViewModel(container)
@@ -338,6 +388,18 @@ fun ScheduleSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                             title = stringResource(R.string.pref_schedule_end),
                             hour = settings.scheduleEndHour,
                             onChange = { viewModel.setScheduleEnd(it) },
+                        )
+                        HorizontalDivider()
+                        DayPicker(
+                            days = settings.scheduleDays,
+                            onToggle = { day ->
+                                val next = if (day in settings.scheduleDays) {
+                                    settings.scheduleDays - day
+                                } else {
+                                    settings.scheduleDays + day
+                                }
+                                viewModel.setScheduleDays(next)
+                            },
                         )
                         HorizontalDivider()
                         SwitchRow(
@@ -406,6 +468,30 @@ fun NetworkSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
+            }
+
+            item {
+                ProxyCard(
+                    initial = settings.proxy,
+                    onSave = { viewModel.setProxy(it) },
+                )
+            }
+
+            item {
+                SettingsCard(title = stringResource(R.string.section_capture)) {
+                    SwitchRow(
+                        title = stringResource(R.string.pref_quick_capture),
+                        description = stringResource(R.string.pref_quick_capture_desc),
+                        checked = settings.quickCapture,
+                        onChange = { viewModel.setQuickCapture(it) },
+                    )
+                    Text(
+                        text = stringResource(R.string.quick_capture_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     )
                 }
             }
@@ -536,6 +622,123 @@ fun StorageSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     )
                 }
             }
+
+            item {
+                SiteRulesCard(
+                    json = settings.siteFolders,
+                    onChange = viewModel::setSiteFolders,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Rules of "everything from this site goes into that folder". They are stored as JSON so the
+ * list travels with a backup, and a rule wins over the category sub-folder.
+ */
+@Composable
+private fun SiteRulesCard(json: String, onChange: (String) -> Unit) {
+    val rules = remember(json) { ir.rakhsh.dl.storage.SiteFolders.parse(json) }
+    var adding by remember { mutableStateOf(false) }
+    var host by remember { mutableStateOf("") }
+    var folder by remember { mutableStateOf("") }
+
+    SettingsCard(title = stringResource(R.string.section_site_folders)) {
+        Text(
+            text = stringResource(R.string.site_folders_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        )
+
+        rules.forEach { rule ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(rule.host, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = rule.folder,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        onChange(
+                            ir.rakhsh.dl.storage.SiteFolders.encode(
+                                rules.filterNot { it.host == rule.host },
+                            ),
+                        )
+                    },
+                ) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.action_delete),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        if (adding) {
+            OutlinedTextField(
+                value = host,
+                onValueChange = { host = it.trim() },
+                label = { Text(stringResource(R.string.site_rule_host)) },
+                placeholder = { Text("example.com") },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+            OutlinedTextField(
+                value = folder,
+                onValueChange = {
+                    folder = ir.rakhsh.dl.storage.SiteFolders.sanitizeFolder(it)
+                },
+                label = { Text(stringResource(R.string.site_rule_folder)) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(onClick = {
+                    adding = false
+                    host = ""
+                    folder = ""
+                }) { Text(stringResource(R.string.action_cancel)) }
+                Button(
+                    onClick = {
+                        val cleanHost = host.trim().lowercase().removePrefix("www.")
+                        val cleanFolder = ir.rakhsh.dl.storage.SiteFolders.sanitizeFolder(folder)
+                        if (cleanHost.isNotBlank() && cleanFolder.isNotBlank()) {
+                            val next = (rules.filterNot { it.host == cleanHost } +
+                                ir.rakhsh.dl.storage.SiteFolderRule(cleanHost, cleanFolder))
+                            onChange(ir.rakhsh.dl.storage.SiteFolders.encode(next))
+                            adding = false
+                            host = ""
+                            folder = ""
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.action_add)) }
+            }
+        } else {
+            TextButton(
+                onClick = { adding = true },
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            ) { Text(stringResource(R.string.site_rule_new)) }
         }
     }
 }
@@ -579,13 +782,43 @@ fun BackupSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     var busy by remember { mutableStateOf(false) }
 
+    // One password for this screen: it protects the exported file and unlocks imported ones.
+    var lockFile by remember { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    var askPasswordFor by remember { mutableStateOf<AskPassword?>(null) }
+
+    fun report(message: String) {
+        scope.launch { snackbar.showSnackbar(message) }
+    }
+
+    fun runImport(text: String, pass: String?) {
+        scope.launch {
+            busy = true
+            val message = runCatching { container.backup.importJson(text, pass) }.fold(
+                onSuccess = { summary ->
+                    context.getString(R.string.backup_import_done, summary.queued, summary.skipped)
+                },
+                onFailure = {
+                    if (it is ir.rakhsh.dl.data.backup.BackupLockedException) {
+                        context.getString(R.string.backup_needs_password)
+                    } else {
+                        context.getString(R.string.backup_failed)
+                    }
+                },
+            )
+            busy = false
+            snackbar.showSnackbar(message)
+        }
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             busy = true
-            val message = runCatching { container.backup.exportTo(uri) }.fold(
+            val secret = if (lockFile) password.takeIf { it.isNotBlank() } else null
+            val message = runCatching { container.backup.exportTo(uri, secret) }.fold(
                 onSuccess = { count -> context.getString(R.string.backup_export_done, count) },
                 onFailure = { context.getString(R.string.backup_failed) },
             )
@@ -599,15 +832,17 @@ fun BackupSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            busy = true
-            val message = runCatching { container.backup.importFrom(uri) }.fold(
-                onSuccess = { summary ->
-                    context.getString(R.string.backup_import_done, summary.queued, summary.skipped)
-                },
-                onFailure = { context.getString(R.string.backup_failed) },
-            )
-            busy = false
-            snackbar.showSnackbar(message)
+            val text = runCatching { container.backup.importFrom(uri) }.getOrNull()
+            if (text == null) {
+                report(context.getString(R.string.backup_failed))
+                return@launch
+            }
+            if (container.backup.isLocked(text) && password.isBlank()) {
+                // Keep the file in hand; the dialog supplies the password and imports it.
+                askPasswordFor = AskPassword.Local(text)
+            } else {
+                runImport(text, password.takeIf { it.isNotBlank() })
+            }
         }
     }
 
@@ -633,6 +868,24 @@ fun BackupSettingsScreen(container: AppContainer, onBack: () -> Unit) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item {
+                SettingsCard(title = stringResource(R.string.backup_lock_title)) {
+                    SwitchRow(
+                        title = stringResource(R.string.backup_encrypt),
+                        description = stringResource(R.string.backup_encrypt_desc),
+                        checked = lockFile,
+                        onChange = { lockFile = it },
+                    )
+                    if (lockFile) {
+                        PasswordField(
+                            value = password,
+                            label = stringResource(R.string.backup_password_hint),
+                            onValueChange = { password = it },
+                        )
+                    }
+                }
+            }
+
             item {
                 SettingsCard(title = null) {
                     Row(
@@ -670,7 +923,8 @@ fun BackupSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     onUpload = {
                         scope.launch {
                             busy = true
-                            val message = runCatching { container.backup.uploadToWebDav() }.fold(
+                            val secret = if (lockFile) password.takeIf { it.isNotBlank() } else null
+                            val message = runCatching { container.backup.uploadToWebDav(secret) }.fold(
                                 onSuccess = { context.getString(R.string.webdav_upload_done) },
                                 onFailure = { context.getString(R.string.webdav_failed) },
                             )
@@ -681,7 +935,9 @@ fun BackupSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     onRestore = {
                         scope.launch {
                             busy = true
-                            val message = runCatching { container.backup.restoreFromWebDav() }.fold(
+                            val message = runCatching {
+                                container.backup.restoreFromWebDav(password.takeIf { it.isNotBlank() })
+                            }.fold(
                                 onSuccess = { summary ->
                                     context.getString(
                                         R.string.backup_import_done,
@@ -689,7 +945,13 @@ fun BackupSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                                         summary.skipped,
                                     )
                                 },
-                                onFailure = { context.getString(R.string.webdav_failed) },
+                                onFailure = {
+                                    if (it is ir.rakhsh.dl.data.backup.BackupLockedException) {
+                                        context.getString(R.string.backup_needs_password)
+                                    } else {
+                                        context.getString(R.string.webdav_failed)
+                                    }
+                                },
                             )
                             busy = false
                             snackbar.showSnackbar(message)
@@ -699,6 +961,92 @@ fun BackupSettingsScreen(container: AppContainer, onBack: () -> Unit) {
             }
         }
     }
+
+    askPasswordFor?.let { ask ->
+        var typed by remember(ask) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { askPasswordFor = null },
+            title = { Text(stringResource(R.string.backup_password_title)) },
+            text = {
+                PasswordField(
+                    value = typed,
+                    label = stringResource(R.string.backup_password_hint),
+                    onValueChange = { typed = it },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        askPasswordFor = null
+                        when (ask) {
+                            is AskPassword.Local -> runImport(ask.text, typed)
+                            is AskPassword.Remote -> scope.launch {
+                                busy = true
+                                val message = runCatching {
+                                    container.backup.restoreFromWebDav(typed)
+                                }.fold(
+                                    onSuccess = { summary ->
+                                        context.getString(
+                                            R.string.backup_import_done,
+                                            summary.queued,
+                                            summary.skipped,
+                                        )
+                                    },
+                                    onFailure = { context.getString(R.string.backup_failed) },
+                                )
+                                busy = false
+                                snackbar.showSnackbar(message)
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.action_open)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { askPasswordFor = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+/** Where the pending password is needed. */
+private sealed interface AskPassword {
+    data class Local(val text: String) : AskPassword
+    data object Remote : AskPassword
+}
+
+/** A masked input with a show/hide toggle, shared by the backup and profile dialogs. */
+@Composable
+fun PasswordField(
+    value: String,
+    label: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var visible by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = if (visible) {
+            androidx.compose.ui.text.input.VisualTransformation.None
+        } else {
+            androidx.compose.ui.text.input.PasswordVisualTransformation()
+        },
+        trailingIcon = {
+            IconButton(onClick = { visible = !visible }) {
+                Icon(
+                    imageVector = if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    contentDescription = null,
+                )
+            }
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+    )
 }
 
 @Composable
@@ -915,6 +1263,107 @@ internal fun PlusCard() {
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ProxyCard(
+    initial: ir.rakhsh.dl.data.prefs.ProxyConfig,
+    onSave: (ir.rakhsh.dl.data.prefs.ProxyConfig) -> Unit,
+) {
+    var type by remember { mutableStateOf(initial.type) }
+    var host by remember { mutableStateOf(initial.host) }
+    var port by remember { mutableStateOf(if (initial.port > 0) initial.port.toString() else "8080") }
+    var user by remember { mutableStateOf(initial.user) }
+    var pass by remember { mutableStateOf(initial.password) }
+
+    SettingsCard(title = stringResource(R.string.section_proxy)) {
+        ChoiceRow(
+            title = stringResource(R.string.pref_proxy_type),
+            options = listOf(
+                ir.rakhsh.dl.data.prefs.ProxyType.OFF to R.string.proxy_off,
+                ir.rakhsh.dl.data.prefs.ProxyType.HTTP to R.string.proxy_http,
+                ir.rakhsh.dl.data.prefs.ProxyType.SOCKS to R.string.proxy_socks,
+            ),
+            selected = type,
+            onSelect = { type = it },
+        )
+
+        if (type != ir.rakhsh.dl.data.prefs.ProxyType.OFF) {
+            HorizontalDivider()
+            OutlinedTextField(
+                value = host,
+                onValueChange = { host = it.trim() },
+                label = { Text(stringResource(R.string.proxy_host)) },
+                placeholder = { Text("127.0.0.1") },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+            OutlinedTextField(
+                value = port,
+                onValueChange = { text -> port = text.filter { it.isDigit() }.take(5) },
+                label = { Text(stringResource(R.string.proxy_port)) },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+
+            if (type == ir.rakhsh.dl.data.prefs.ProxyType.HTTP) {
+                OutlinedTextField(
+                    value = user,
+                    onValueChange = { user = it.take(120) },
+                    label = { Text(stringResource(R.string.proxy_user_optional)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+                if (user.isNotBlank()) {
+                    PasswordField(
+                        value = pass,
+                        label = stringResource(R.string.proxy_password),
+                        onValueChange = { pass = it },
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.proxy_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            OutlinedButton(
+                onClick = {
+                    onSave(
+                        ir.rakhsh.dl.data.prefs.ProxyConfig(
+                            type = type,
+                            host = host.trim(),
+                            port = port.toIntOrNull()?.coerceIn(1, 65535) ?: 8080,
+                            user = user.trim(),
+                            password = pass,
+                        ),
+                    )
+                },
+            ) { Text(stringResource(R.string.action_save)) }
         }
     }
 }

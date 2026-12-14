@@ -31,6 +31,12 @@ data class DownloadEntity(
     val treeUri: String? = null,
     /** Path of the file inside the picked tree; needed to open or delete it later. */
     val treePath: String? = null,
+    /** Per-download override of the global User-Agent. */
+    val userAgent: String? = null,
+    /** Sent as Referer; many hosts refuse direct links without it. */
+    val referer: String? = null,
+    /** Sent as Cookie; lets a link from a logged-in page keep working. */
+    val cookies: String? = null,
 )
 
 @Entity(

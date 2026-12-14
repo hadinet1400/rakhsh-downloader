@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -39,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -110,6 +112,7 @@ fun DetailScreen(
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
     var showFileActions by remember { mutableStateOf(false) }
+    var showProfile by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val missingText = stringResource(R.string.file_missing)
@@ -150,6 +153,12 @@ fun DetailScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showProfile = true }) {
+                        Icon(
+                            Icons.Filled.Tune,
+                            contentDescription = stringResource(R.string.action_server_profile),
+                        )
+                    }
                     IconButton(onClick = { confirmDelete = true }) {
                         Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete))
                     }
@@ -418,6 +427,21 @@ fun DetailScreen(
         }
     }
 
+    if (showProfile && entity != null) {
+        ServerProfileDialog(
+            initialUserAgent = entity!!.userAgent.orEmpty(),
+            initialReferer = entity!!.referer.orEmpty(),
+            initialCookies = entity!!.cookies.orEmpty(),
+            onDismiss = { showProfile = false },
+            onSave = { ua, ref, cookies ->
+                showProfile = false
+                viewModel.saveProfile(ua, ref, cookies)
+                val wasPaused = entity!!.status == DownloadStatus.PAUSED
+                if (!wasPaused) viewModel.pause()
+            },
+        )
+    }
+
     if (showFileActions && entity != null) {
         FileActionsSheet(
             entity = entity!!,
@@ -630,3 +654,66 @@ private fun hostOf(url: String): String = runCatching {
     java.net.URI(url).host ?: url
 }.getOrDefault(url)
 
+
+/**
+ * Per-download request headers. Some hosts answer 403 unless the request looks like it came
+ * from their own page, so the user can supply what the browser would have sent.
+ */
+@Composable
+private fun ServerProfileDialog(
+    initialUserAgent: String,
+    initialReferer: String,
+    initialCookies: String,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String) -> Unit,
+) {
+    var ua by remember { mutableStateOf(initialUserAgent) }
+    var referer by remember { mutableStateOf(initialReferer) }
+    var cookies by remember { mutableStateOf(initialCookies) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.server_profile_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.server_profile_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = ua,
+                    onValueChange = { ua = it },
+                    label = { Text(stringResource(R.string.server_profile_ua)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = referer,
+                    onValueChange = { referer = it },
+                    label = { Text(stringResource(R.string.server_profile_referer)) },
+                    placeholder = { Text("https://example.com/") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = cookies,
+                    onValueChange = { cookies = it },
+                    label = { Text(stringResource(R.string.server_profile_cookies)) },
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(ua.trim(), referer.trim(), cookies.trim()) }) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}

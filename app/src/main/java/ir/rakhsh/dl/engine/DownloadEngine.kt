@@ -18,7 +18,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
 import okhttp3.Request
 
 data class EngineConfig(
@@ -62,7 +61,7 @@ data class EngineResult(
  * Every byte written is tracked per chunk, which is what makes resume after a kill exact.
  */
 class DownloadEngine(
-    private val client: OkHttpClient,
+    private val clients: ClientHolder,
     private val probe: HttpProbe,
     private val storage: StorageManager,
 ) {
@@ -97,7 +96,13 @@ class DownloadEngine(
         val mime = probed.mimeType ?: entity.mimeType ?: storage.suggestedMime(name)
 
         val handle = entity.localPath?.let { storage.openExisting(it, mime) }
-            ?: storage.openNew(name, mime, entity.category, entity.treeUri)
+            ?: storage.openNew(
+                name,
+                mime,
+                entity.category,
+                entity.treeUri,
+                host = runCatching { java.net.URI(entity.url).host }.getOrNull(),
+            )
 
         callbacks.onMetadata(
             EngineMetadata(
@@ -268,7 +273,12 @@ class DownloadEngine(
             if (!currentCoroutineContext().isActive) return
 
             val builder = Request.Builder().url(entity.url)
-            config.userAgent?.let { builder.header("User-Agent", it) }
+            // A per-download profile wins over the global one; that is what lets a link from a
+            // logged-in page keep working.
+            (entity.userAgent?.takeIf { it.isNotBlank() } ?: config.userAgent)
+                ?.let { builder.header("User-Agent", it) }
+            entity.referer?.takeIf { it.isNotBlank() }?.let { builder.header("Referer", it) }
+            entity.cookies?.takeIf { it.isNotBlank() }?.let { builder.header("Cookie", it) }
             // Range offsets refer to the raw bytes; a compressed body would shift every offset.
             builder.header("Accept-Encoding", "identity")
             if (ranges) {
@@ -278,7 +288,7 @@ class DownloadEngine(
             }
 
             val response = try {
-                client.newCall(builder.build()).execute()
+                clients.get().newCall(builder.build()).execute()
             } catch (io: IOException) {
                 if (++attempt > maxAttempts) throw io
                 delay(backoffMs(attempt))

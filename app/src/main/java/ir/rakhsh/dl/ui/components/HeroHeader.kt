@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
@@ -29,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,9 +37,12 @@ import ir.rakhsh.dl.util.formatBytes
 import ir.rakhsh.dl.util.formatSpeed
 
 /**
- * The status card at the top of the list: one calm white card that answers "what is
- * happening right now?" — and, when nothing is moving, "how much room do I have left?".
- * Finished downloads are not counted here; they live in the archive under the list.
+ * The status card at the top of the list.
+ *
+ * The three counts — downloading, queued, free space — sit in the first row, so the state of
+ * the queue is the first thing the eye lands on. Below them, the live speed takes over while
+ * something moves; otherwise the card simply repeats the free space in large type, with no
+ * "idle" label to read.
  */
 @Composable
 fun HeroHeader(
@@ -64,44 +66,82 @@ fun HeroHeader(
 
     SoftCard(modifier = modifier) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            // Counts first: downloading, queued, free.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                HeroStat(
+                    value = activeCount.toString(),
+                    label = stringResource(R.string.hero_stat_active),
+                    emphasized = activeCount > 0,
+                    modifier = Modifier.weight(1f),
+                )
+                HeroStat(
+                    value = queuedCount.toString(),
+                    label = stringResource(R.string.hero_stat_queued),
+                    emphasized = queuedCount > 0,
+                    modifier = Modifier.weight(1f),
+                )
+                HeroStat(
+                    value = formatBytes(freeSpaceBytes),
+                    label = stringResource(R.string.hero_stat_free),
+                    emphasized = false,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(scheme.outlineVariant),
+            )
+            Spacer(Modifier.height(12.dp))
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconTile(
                     icon = when {
                         waitingForSchedule -> Icons.Filled.Schedule
-                        else -> Icons.Filled.CloudDownload
+                        else -> Icons.Filled.Bolt
                     },
                     tint = scheme.primary,
                     background = scheme.primary.copy(alpha = 0.12f),
-                    size = 44.dp,
+                    size = 40.dp,
                 )
                 Spacer(Modifier.width(12.dp))
 
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        text = when {
-                            waitingForSchedule -> stringResource(R.string.hero_waiting)
-                            busy && pausedAll -> stringResource(R.string.hero_paused)
-                            busy -> stringResource(R.string.hero_title_active)
-                            else -> stringResource(R.string.hero_title_idle)
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = if (busy && !pausedAll) formatSpeed(speedBps) else formatBytes(freeSpaceBytes),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = scheme.onSurface,
-                    )
-                    Text(
-                        text = if (busy && !pausedAll) {
-                            stringResource(R.string.hero_speed_caption)
-                        } else {
-                            stringResource(R.string.hero_free_caption)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                    )
+                    if (busy && !pausedAll) {
+                        Text(
+                            text = formatSpeed(speedBps),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.hero_speed_caption),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            text = formatBytes(freeSpaceBytes),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onSurface,
+                        )
+                        Text(
+                            text = if (pausedAll && busy) {
+                                stringResource(R.string.hero_paused)
+                            } else {
+                                stringResource(R.string.hero_free_caption)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
                 }
 
                 if (busy) {
@@ -143,59 +183,37 @@ fun HeroHeader(
                     )
                 }
             }
-
-            Spacer(Modifier.height(12.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(scheme.outlineVariant),
-            )
-            Spacer(Modifier.height(10.dp))
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                HeroStat(
-                    value = activeCount.toString(),
-                    label = stringResource(R.string.hero_stat_active),
-                    modifier = Modifier.weight(1f),
-                )
-                HeroStat(
-                    value = queuedCount.toString(),
-                    label = stringResource(R.string.hero_stat_queued),
-                    modifier = Modifier.weight(1f),
-                )
-                HeroStat(
-                    value = formatBytes(freeSpaceBytes),
-                    label = stringResource(R.string.hero_stat_free),
-                    modifier = Modifier.weight(1f),
-                )
-            }
         }
     }
 }
 
 @Composable
-private fun HeroStat(value: String, label: String, modifier: Modifier = Modifier) {
+private fun HeroStat(
+    value: String,
+    label: String,
+    emphasized: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
     Column(
         modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .background(
+                if (emphasized) scheme.primary.copy(alpha = 0.10f) else scheme.surfaceVariant.copy(alpha = 0.55f),
+            )
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Text(
             text = value,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = if (emphasized) scheme.primary else scheme.onSurface,
             maxLines = 1,
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (emphasized) scheme.primary else scheme.onSurfaceVariant,
             maxLines = 1,
         )
     }
