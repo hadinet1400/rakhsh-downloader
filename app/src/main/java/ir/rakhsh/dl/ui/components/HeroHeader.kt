@@ -16,10 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -91,65 +89,35 @@ fun HeroHeader(
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(scheme.outlineVariant),
-            )
-            Spacer(Modifier.height(12.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconTile(
-                    icon = when {
-                        waitingForSchedule -> Icons.Filled.Schedule
-                        else -> Icons.Filled.Bolt
-                    },
-                    tint = scheme.primary,
-                    background = scheme.primary.copy(alpha = 0.12f),
-                    size = 40.dp,
-                )
-                Spacer(Modifier.width(12.dp))
-
-                Column(Modifier.weight(1f)) {
-                    if (busy && !pausedAll) {
+            if (busy) {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            text = formatSpeed(speedBps),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = scheme.onSurface,
-                        )
-                        Text(
-                            text = stringResource(R.string.hero_speed_caption),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant,
-                        )
-                    } else {
-                        Text(
-                            text = formatBytes(freeSpaceBytes),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = scheme.onSurface,
-                        )
-                        Text(
-                            text = if (pausedAll && busy) {
+                            text = if (pausedAll) {
                                 stringResource(R.string.hero_paused)
                             } else {
-                                stringResource(R.string.hero_free_caption)
+                                formatSpeed(speedBps)
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (pausedAll) scheme.onSurfaceVariant else scheme.primary,
+                        )
+                        Text(
+                            text = if (pausedAll) {
+                                stringResource(R.string.hero_paused_caption)
+                            } else {
+                                stringResource(R.string.hero_speed_caption)
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant,
                         )
                     }
-                }
-
-                if (busy) {
                     Surface(
                         onClick = onTogglePause,
                         shape = CircleShape,
                         color = scheme.primaryContainer,
-                        modifier = Modifier.size(44.dp),
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -158,7 +126,7 @@ fun HeroHeader(
                                     if (pausedAll) R.string.action_resume_all else R.string.action_pause_all,
                                 ),
                                 tint = scheme.onPrimaryContainer,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }

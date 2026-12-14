@@ -15,10 +15,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,12 +51,15 @@ import ir.rakhsh.dl.ui.components.SoftCard
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrivacyPolicyScreen(onBack: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val sections = listOf(
         Triple(Icons.Filled.Shield, R.string.privacy_s1_title, R.string.privacy_s1_body),
         Triple(Icons.Filled.Lock, R.string.privacy_s2_title, R.string.privacy_s2_body),
         Triple(Icons.Filled.Dns, R.string.privacy_s3_title, R.string.privacy_s3_body),
         Triple(Icons.Filled.CheckCircle, R.string.privacy_s4_title, R.string.privacy_s4_body),
         Triple(Icons.Filled.Policy, R.string.privacy_s5_title, R.string.privacy_s5_body),
+        Triple(Icons.Filled.DeleteForever, R.string.privacy_s6_title, R.string.privacy_s6_body),
+        Triple(Icons.Filled.Update, R.string.privacy_s7_title, R.string.privacy_s7_body),
     )
 
     Scaffold(
@@ -143,6 +149,37 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                }
+            }
+
+            item {
+                SoftCard {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            text = stringResource(R.string.privacy_contact_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.privacy_contact_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { openUrl(context, "https://ble.ir/majaziwc") },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(
+                                Icons.Filled.Chat,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.support_bale_title))
+                        }
                     }
                 }
             }

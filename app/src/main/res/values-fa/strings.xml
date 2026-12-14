@@ -486,4 +486,26 @@
     <string name="server_profile_ua">مرورگر (User-Agent)</string>
     <string name="server_profile_referer">Referer</string>
     <string name="server_profile_cookies">کوکی</string>
+    <string name="section_support">پشتیبانی و تماس</string>
+    <string name="support_hint">اگر خطایی دیدی یا پیشنهادی داشتی، همین‌جا بگو. پیام‌رسان بله سریع‌ترین راه است.</string>
+    <string name="support_bale_title">پیام در بله</string>
+    <string name="support_email_title">ایمیل</string>
+    <string name="support_copy_email">کپی نشانی ایمیل</string>
+    <string name="support_copy_email_hint">برای فرستادن از هر برنامه‌ای</string>
+    <string name="about_app_info">اطلاعات برنامه</string>
+    <string name="about_version_label">نسخه</string>
+    <string name="about_package">شناسهٔ بسته</string>
+    <string name="about_license_value">MIT</string>
+    <string name="about_credits">سپاس</string>
+    <string name="about_credits_body">فونت وزیرمتن با اجازهٔ سازندگانش. ساخته‌شده برای کسانی که زیاد دانلود می‌کنند.</string>
+    <string name="hero_paused_caption">متوقف شده</string>
+    <string name="privacy_s6_title">پاک کردن داده‌ها</string>
+    <string name="privacy_s6_body">با حذف برنامه، همهٔ داده‌های رخش پاک می‌شود. فایل‌های دانلودشده در پوشهٔ Downloads می‌مانند و پاک نمی‌شوند؛ آن‌ها مال خودت هستند.</string>
+    <string name="privacy_s7_title">تغییر این سیاست</string>
+    <string name="privacy_s7_body">اگر روزی قابلیتی اضافه شود که داده‌ای جابه‌جا کند، همین صفحه پیش از انتشار نسخه به‌روز می‌شود و تاریخ بالای آن عوض می‌شود.</string>
+    <string name="privacy_contact_title">پرسشی داری؟</string>
+    <string name="privacy_contact_body">برای هر پرسش دربارهٔ حریم خصوصی یا گزارش مشکل، از پیام‌رسان بله پیام بده.</string>
+    <string name="section_about_support">درباره و پشتیبانی</string>
+    <string name="menu_about_summary">نسخه، تماس با ما و راه‌های ارتباطی</string>
+    <string name="action_open_download_folder">باز کردن پوشهٔ دانلود</string>
 </resources>

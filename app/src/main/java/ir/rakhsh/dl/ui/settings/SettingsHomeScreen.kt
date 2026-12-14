@@ -207,8 +207,8 @@ fun SettingsHomeScreen(
             }
             item {
                 MenuRow(
-                    title = stringResource(R.string.section_about),
-                    summary = stringResource(R.string.app_tagline),
+                    title = stringResource(R.string.section_about_support),
+                    summary = stringResource(R.string.menu_about_summary),
                     icon = Icons.Filled.Info, tint = Color(0xFF64748B),
                     onClick = { onOpen(SettingsRoutes.ABOUT) },
                 )

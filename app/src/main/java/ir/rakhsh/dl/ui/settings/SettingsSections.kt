@@ -24,6 +24,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -1055,58 +1060,132 @@ fun AboutSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     val context = LocalContext.current
     var showReset by remember { mutableStateOf(false) }
 
+    val version = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull().orEmpty()
+    }
+
     SettingsScaffold(title = stringResource(R.string.section_about), onBack = onBack) { padding ->
-        Column(
-            Modifier
-                .padding(padding)
-                .padding(16.dp),
+        LazyColumn(
+            modifier = Modifier.padding(padding),
+            contentPadding = padding16,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SettingsCard(title = null) {
-                Column(Modifier.padding(16.dp)) {
+            item {
+                SettingsCard(title = null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ir.rakhsh.dl.ui.components.IconTile(
+                            icon = Icons.Filled.Download,
+                            tint = MaterialTheme.colorScheme.primary,
+                            size = 54.dp,
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = stringResource(R.string.app_tagline),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.about_version, version),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                SettingsCard(title = stringResource(R.string.section_support)) {
                     Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.app_tagline),
+                        text = stringResource(R.string.support_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.about_version,
-                            runCatching {
-                                context.packageManager
-                                    .getPackageInfo(context.packageName, 0).versionName
-                            }.getOrNull().orEmpty(),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    SupportRow(
+                        icon = Icons.Filled.Chat,
+                        title = stringResource(R.string.support_bale_title),
+                        summary = SUPPORT_BALE_HANDLE,
+                        tint = Color(0xFF0E9F94),
+                        onClick = { openUrl(context, SUPPORT_BALE_URL) },
                     )
-                    Text(
-                        text = stringResource(R.string.about_license),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    HorizontalDivider()
+                    SupportRow(
+                        icon = Icons.Filled.Email,
+                        title = stringResource(R.string.support_email_title),
+                        summary = SUPPORT_EMAIL,
+                        tint = Color(0xFF2563EB),
+                        onClick = { composeEmail(context, SUPPORT_EMAIL) },
                     )
-                    Text(
-                        text = stringResource(R.string.about_made_with),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    HorizontalDivider()
+                    SupportRow(
+                        icon = Icons.Filled.ContentCopy,
+                        title = stringResource(R.string.support_copy_email),
+                        summary = stringResource(R.string.support_copy_email_hint),
+                        tint = Color(0xFF64748B),
+                        onClick = {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as? android.content.ClipboardManager
+                            clipboard?.setPrimaryClip(
+                                android.content.ClipData.newPlainText("email", SUPPORT_EMAIL),
+                            )
+                        },
                     )
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
-
-            SettingsCard(title = stringResource(R.string.section_danger)) {
-                TextButton(onClick = { showReset = true }) {
-                    Text(
-                        text = stringResource(R.string.reset_settings),
-                        color = MaterialTheme.colorScheme.error,
+            item {
+                SettingsCard(title = stringResource(R.string.about_app_info)) {
+                    InfoRow(
+                        label = stringResource(R.string.about_version_label),
+                        value = version,
                     )
+                    HorizontalDivider()
+                    InfoRow(
+                        label = stringResource(R.string.about_package),
+                        value = context.packageName,
+                    )
+                    HorizontalDivider()
+                    InfoRow(
+                        label = stringResource(R.string.about_license),
+                        value = stringResource(R.string.about_license_value),
+                    )
+                }
+            }
+
+            item {
+                SettingsCard(title = stringResource(R.string.about_credits)) {
+                    Text(
+                        text = stringResource(R.string.about_credits_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+
+            item {
+                SettingsCard(title = stringResource(R.string.section_danger)) {
+                    TextButton(onClick = { showReset = true }) {
+                        Text(
+                            text = stringResource(R.string.reset_settings),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
         }
@@ -1130,6 +1209,66 @@ fun AboutSettingsScreen(container: AppContainer, onBack: () -> Unit) {
             },
         )
     }
+}
+
+/** The two ways to reach the developer; both open the right app on the phone. */
+private const val SUPPORT_BALE_URL = "https://ble.ir/majaziwc"
+private const val SUPPORT_BALE_HANDLE = "ble.ir/majaziwc"
+private const val SUPPORT_EMAIL = "mihanp20@gmail.com"
+
+private val padding16 = PaddingValues(16.dp)
+
+@Composable
+private fun SupportRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    summary: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ir.rakhsh.dl.ui.components.IconTile(icon = icon, tint = tint, size = 38.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        Icon(
+            Icons.Filled.OpenInNew,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+/** Opens any link in whatever app the phone uses for it, without crashing if there is none. */
+internal fun openUrl(context: android.content.Context, url: String) {
+    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
+}
+
+/** Opens the mail app with our address already filled in. */
+private fun composeEmail(context: android.content.Context, address: String) {
+    val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+        data = android.net.Uri.parse("mailto:$address")
+        putExtra(android.content.Intent.EXTRA_SUBJECT, "رخش")
+        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    val opened = runCatching { context.startActivity(intent) }.isSuccess
+    if (!opened) openUrl(context, "mailto:$address")
 }
 
 @Composable

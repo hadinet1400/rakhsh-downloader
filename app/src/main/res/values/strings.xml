@@ -486,4 +486,26 @@
     <string name="server_profile_ua">Browser (User-Agent)</string>
     <string name="server_profile_referer">Referer</string>
     <string name="server_profile_cookies">Cookies</string>
+    <string name="section_support">Support and contact</string>
+    <string name="support_hint">Found a bug or have a suggestion? Say it here. Bale is the fastest way.</string>
+    <string name="support_bale_title">Message on Bale</string>
+    <string name="support_email_title">Email</string>
+    <string name="support_copy_email">Copy email address</string>
+    <string name="support_copy_email_hint">To send from any app</string>
+    <string name="about_app_info">App information</string>
+    <string name="about_version_label">Version</string>
+    <string name="about_package">Package name</string>
+    <string name="about_license_value">MIT</string>
+    <string name="about_credits">Credits</string>
+    <string name="about_credits_body">Vazirmatn font by its authors. Made for people who download a lot.</string>
+    <string name="hero_paused_caption">Paused</string>
+    <string name="privacy_s6_title">Deleting data</string>
+    <string name="privacy_s6_body">Uninstalling the app removes all of Rakhsh\'s data. Downloaded files stay in your Downloads folder — they are yours.</string>
+    <string name="privacy_s7_title">Changes to this policy</string>
+    <string name="privacy_s7_body">If a future feature ever moves data, this page is updated before that version ships and the date at the top changes.</string>
+    <string name="privacy_contact_title">Questions?</string>
+    <string name="privacy_contact_body">For anything about privacy or to report a problem, message on Bale.</string>
+    <string name="section_about_support">About and support</string>
+    <string name="menu_about_summary">Version, contact and ways to reach us</string>
+    <string name="action_open_download_folder">Open download folder</string>
 </resources>

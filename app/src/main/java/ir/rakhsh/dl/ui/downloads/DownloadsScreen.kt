@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.SelectAll
@@ -75,6 +76,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -128,6 +131,7 @@ fun DownloadsScreen(
 
     val snackbar = remember { SnackbarHostState() }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     // A download that was just added belongs at the top of the screen, not only at the top
     // of the list: scroll there once, without fighting the user afterwards.
@@ -373,6 +377,16 @@ fun DownloadsScreen(
                                 )
                             }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_open_download_folder)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Filled.FolderOpen, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        menuOpen = false
+                                        scope.launch { openDownloadFolder(context, container) }
+                                    },
+                                )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.action_clear_completed)) },
                                     onClick = {
@@ -789,4 +803,57 @@ private fun categoryLabel(category: Category): String = when (category) {
     Category.ARCHIVE -> stringResource(R.string.category_archive)
     Category.APK -> stringResource(R.string.category_apk)
     Category.OTHER -> stringResource(R.string.category_other)
+}
+
+/**
+ * Opens the folder where downloads are saved, in the system file manager. A user-picked SAF
+ * tree wins; otherwise the Downloads/<folder> path is handed to DocumentsUI.
+ */
+private suspend fun openDownloadFolder(context: android.content.Context, container: AppContainer) {
+    val settings = container.settings.settings.first()
+
+    val opened = runCatching {
+        val intent = if (settings.downloadTreeUri.isNotBlank()) {
+            val treeUri = android.net.Uri.parse(settings.downloadTreeUri)
+            val docId = android.provider.DocumentsContract.getTreeDocumentId(treeUri)
+            android.content.Intent(android.content.Intent.ACTION_VIEW)
+                .setDataAndType(
+                    android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, docId),
+                    "vnd.android.document/directory",
+                )
+        } else {
+            val folder = settings.downloadFolder.ifBlank { "Rakhsh" }
+            android.content.Intent(android.content.Intent.ACTION_VIEW)
+                .setDataAndType(
+                    android.provider.DocumentsContract.buildDocumentUri(
+                        "com.android.externalstorage.documents",
+                        "primary:Download/$folder",
+                    ),
+                    "vnd.android.document/directory",
+                )
+        }
+        context.startActivity(
+            intent.addFlags(
+                android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            ),
+        )
+    }.isSuccess
+
+    if (!opened) {
+        // A launcher without a directory handler: fall back to the plain Downloads root.
+        runCatching {
+            context.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW)
+                    .setDataAndType(
+                        android.provider.DocumentsContract.buildDocumentUri(
+                            "com.android.externalstorage.documents",
+                            "primary:Download",
+                        ),
+                        "vnd.android.document/directory",
+                    )
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
 }
