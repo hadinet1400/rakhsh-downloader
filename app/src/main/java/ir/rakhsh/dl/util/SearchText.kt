@@ -21,14 +21,14 @@ object SearchText {
                     'أ', 'إ', 'آ' -> 'ا'
                     'ۀ', 'ة' -> 'ه'
                     'ؤ' -> 'و'
-                    '‌', '‏', '‎', 'ـ' -> ' '
+                    '\u200C', '\u200F', '\u200E', '\u0640' -> ' '
                     in '۰'..'۹' -> '0' + (raw - '۰')
                     in '٠'..'٩' -> '0' + (raw - '٠')
                     else -> raw
                 },
             )
-        }.lowercase()
-    }
+        }
+    }.lowercase()
 
     /** True when the query is blank, or every word of it appears in the text. */
     fun matches(text: String, query: String): Boolean {
