@@ -508,4 +508,21 @@
     <string name="about_us_title">دربارهٔ ما</string>
     <string name="about_us_body">رخش را برای یک درد ساده ساختیم: دانلودی که نصفه می‌ماند. خیلی از دانلودرها روی اتصال ضعیف زمین می‌خورند، اسم فایل را درست نمی‌فهمند یا بعد از قطع شدن از صفر شروع می‌کنند. رخش از همان بایتی که قطع شد ادامه می‌دهد، لینک را قبل از شروع می‌سنجد و اسم و حجم واقعی فایل را نشان می‌دهد.</string>
     <string name="about_us_body2">اسمش از اسب رستم در شاهنامه آمده؛ تند و وفادار. برنامه بدون تبلیغ، بدون حساب کاربری و بدون فرستادن داده به جایی ساخته شده و همین‌طور می‌ماند.</string>
+    <string name="free_space_summary">%1$s فضای آزاد حافظه</string>
+    <string name="search_clear">پاک کردن جست‌وجو</string>
+    <string name="search_results">%1$d نتیجه برای «%2$s»</string>
+    <string name="search_no_results">چیزی پیدا نشد</string>
+    <string name="search_no_results_hint">بخشی از نام فایل یا آدرس لینک را بنویس، یا جست‌وجو را پاک کن.</string>
+    <string name="add_link_hint">لینک را اینجا بچسبان؛ رخش نام، حجم و نوعش را خودش می‌فهمد.</string>
+    <string name="add_link_ready">لینک شناسایی شد</string>
+    <string name="add_link_ready_many">%1$d لینک در این متن پیدا شد</string>
+    <string name="add_detect_title">پیش از شروع</string>
+    <string name="add_detect_size">حجم</string>
+    <string name="add_detect_resume">ادامه‌پذیر</string>
+    <string name="add_detect_single">یک‌مرحله‌ای</string>
+    <string name="add_detect_unknown">نامعلوم</string>
+    <string name="add_category_hint">پوشه و آیکون فایل بر اساس همین انتخاب می‌شود.</string>
+    <string name="add_section_options">گزینه‌های دانلود</string>
+    <string name="add_speed_desc">برای اینکه بقیهٔ برنامه‌ها هم به اینترنت برسند.</string>
+    <string name="add_subtitle">لینک را بچسبان؛ نام و حجم و نوع را خود رخش پیدا می‌کند.</string>
 </resources>

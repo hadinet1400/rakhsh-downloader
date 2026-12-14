@@ -508,4 +508,21 @@
     <string name="about_us_title">About us</string>
     <string name="about_us_body">Rakhsh was built for one simple pain: a download that stops halfway. Plenty of downloaders fall over on a weak connection, guess the file name wrong, or start again from zero after a drop. Rakhsh continues from the exact byte it reached, checks a link before starting, and shows the real name and size.</string>
     <string name="about_us_body2">The name comes from Rustam\'s horse in the Shahnameh: fast and loyal. The app has no ads, no account, and sends nothing anywhere — and it stays that way.</string>
+    <string name="free_space_summary">%1$s free storage</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_results">%1$d results for “%2$s”</string>
+    <string name="search_no_results">Nothing found</string>
+    <string name="search_no_results_hint">Try part of the file name or link, or clear the search.</string>
+    <string name="add_link_hint">Paste a link — Rakhsh works out its name, size and type.</string>
+    <string name="add_link_ready">Link recognised</string>
+    <string name="add_link_ready_many">%1$d links found in this text</string>
+    <string name="add_detect_title">Before it starts</string>
+    <string name="add_detect_size">Size</string>
+    <string name="add_detect_resume">Resumable</string>
+    <string name="add_detect_single">Single stream</string>
+    <string name="add_detect_unknown">Unknown</string>
+    <string name="add_category_hint">The folder and file icon follow this choice.</string>
+    <string name="add_section_options">Download options</string>
+    <string name="add_speed_desc">So other apps still get their share of the connection.</string>
+    <string name="add_subtitle">Paste a link — Rakhsh finds its name, size and type.</string>
 </resources>
