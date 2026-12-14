@@ -127,6 +127,20 @@ fun DownloadsScreen(
     val freeSpace = remember(state.completedCount) { container.storage.freeSpaceBytes() }
 
     val snackbar = remember { SnackbarHostState() }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    // A download that was just added belongs at the top of the screen, not only at the top
+    // of the list: scroll there once, without fighting the user afterwards.
+    val newestId = state.items.maxOfOrNull { it.id }
+    var seenNewest by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(newestId) {
+        val current = newestId ?: return@LaunchedEffect
+        val previous = seenNewest
+        seenNewest = current
+        if (previous != null && current > previous) {
+            listState.animateScrollToItem(0)
+        }
+    }
     val deletedMessage = stringResource(R.string.toast_deleted)
     val undoLabel = stringResource(R.string.toast_undo)
 
@@ -488,6 +502,7 @@ fun DownloadsScreen(
                 )
             } else {
                 LazyColumn(
+                    state = listState,
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
                     verticalArrangement = Arrangement.spacedBy(if (state.compact) 6.dp else 10.dp),
                 ) {

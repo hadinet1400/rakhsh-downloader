@@ -116,18 +116,15 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
             .filter { matchesFilter(it, currentFilter) && matchesQuery(it, currentQuery) }
             .filter { currentCategory == null || it.category == currentCategory }
 
-        // Finished files are what the user came to see: they lead the list, open by default.
-        // Only an explicit "hide" folds them away.
+        // One straight order, newest first: a download that was just added lands at the top,
+        // not at the bottom under a pile of finished files. The sort menu still overrides it.
         val visible = matching
             .filter {
                 currentFilter != DownloadFilter.ALL ||
                     currentShowCompleted ||
                     it.status != DownloadStatus.COMPLETED
             }
-            .sortedWith(
-                compareByDescending<DownloadItem> { it.status == DownloadStatus.COMPLETED }
-                    .then(comparatorFor(settings.sortOrder)),
-            )
+            .sortedWith(comparatorFor(settings.sortOrder))
 
         val hiddenCompleted = if (currentFilter == DownloadFilter.ALL && !currentShowCompleted) {
             matching.count { it.status == DownloadStatus.COMPLETED }
