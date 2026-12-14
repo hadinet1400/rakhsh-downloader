@@ -14,6 +14,8 @@ object SearchText {
 
     fun normalize(value: String): String = buildString(value.length) {
         for (raw in value) {
+            // A non-joiner is not a word break: "می‌خواهم" must find "میخواهم".
+            if (raw == '\u200C' || raw == '\u0640') continue
             append(
                 when (raw) {
                     'ي', 'ى', 'ئ' -> 'ی'
@@ -21,7 +23,7 @@ object SearchText {
                     'أ', 'إ', 'آ' -> 'ا'
                     'ۀ', 'ة' -> 'ه'
                     'ؤ' -> 'و'
-                    '\u200C', '\u200F', '\u200E', '\u0640' -> ' '
+                    '\u200F', '\u200E' -> ' '
                     in '۰'..'۹' -> '0' + (raw - '۰')
                     in '٠'..'٩' -> '0' + (raw - '٠')
                     else -> raw
