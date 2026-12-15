@@ -199,7 +199,7 @@
     <string name="pref_free_space">Free space</string>
     <string name="unlimited">Unlimited</string>
     <string name="pref_clipboard">Offer copied links</string>
-    <string name="pref_clipboard_desc">When Rakhsh opens with a link in the clipboard, offer it.</string>
+    <string name="pref_clipboard_desc">When Rakhsh opens with a link in the clipboard, fill the form with it.</string>
     <string name="reset_settings">Reset settings to defaults</string>
     <string name="reset_settings_title">Reset settings?</string>
     <string name="reset_settings_body">Every preference goes back to its default. Your downloads stay untouched.</string>
@@ -525,4 +525,5 @@
     <string name="add_section_options">Download options</string>
     <string name="add_speed_desc">So other apps still get their share of the connection.</string>
     <string name="add_subtitle">Paste a link — Rakhsh finds its name, size and type.</string>
+    <string name="add_from_clipboard">Taken from the clipboard</string>
 </resources>

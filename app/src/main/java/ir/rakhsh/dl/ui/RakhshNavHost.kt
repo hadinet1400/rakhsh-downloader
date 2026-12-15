@@ -121,6 +121,17 @@ fun RakhshNavHost(container: AppContainer) {
         }
     }
 
+    // A link that was copied (not shared) only fills the form; the user decides to start it.
+    LaunchedEffect(Unit) {
+        container.clipInbox.collect { link ->
+            if (link == null) return@collect
+            container.clipInbox.value = null
+            if (container.lock.locked.value) return@collect
+            pendingUrl = link
+            showAddSheet = true
+        }
+    }
+
     LaunchedEffect(inbox) {
         val link = inbox ?: return@LaunchedEffect
         container.shareInbox.value = null

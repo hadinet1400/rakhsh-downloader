@@ -199,7 +199,7 @@
     <string name="pref_free_space">فضای آزاد</string>
     <string name="unlimited">بدون محدودیت</string>
     <string name="pref_clipboard">پیشنهاد لینک کپی‌شده</string>
-    <string name="pref_clipboard_desc">وقتی رخش با لینکی در کلیپ‌بورد باز می‌شود، پیشنهاد بده.</string>
+    <string name="pref_clipboard_desc">وقتی رخش با لینکی در کلیپ‌بورد باز می‌شود، فرم دانلود با همان لینک پر شود.</string>
     <string name="reset_settings">بازگردانی تنظیمات به پیش‌فرض</string>
     <string name="reset_settings_title">تنظیمات بازگردانی شوند؟</string>
     <string name="reset_settings_body">همهٔ تنظیمات به حالت پیش‌فرض برمی‌گردند. دانلودهایت دست‌نخورده می‌مانند.</string>
@@ -525,4 +525,5 @@
     <string name="add_section_options">گزینه‌های دانلود</string>
     <string name="add_speed_desc">برای اینکه بقیهٔ برنامه‌ها هم به اینترنت برسند.</string>
     <string name="add_subtitle">لینک را بچسبان؛ نام و حجم و نوع را خود رخش پیدا می‌کند.</string>
+    <string name="add_from_clipboard">از کلیپ‌بورد خوانده شد</string>
 </resources>

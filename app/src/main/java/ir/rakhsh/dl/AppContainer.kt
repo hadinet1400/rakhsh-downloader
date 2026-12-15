@@ -93,6 +93,9 @@ class AppContainer(context: Context) {
     /** Links handed over by share intents, consumed by the add sheet. */
     val shareInbox = MutableStateFlow<String?>(null)
 
+    /** A link found in the clipboard; it pre-fills the form instead of starting by itself. */
+    val clipInbox = MutableStateFlow<String?>(null)
+
     private val networkMonitor: NetworkMonitor by lazy {
         NetworkMonitor(appContext) { online -> manager.onNetworkChanged(online) }
     }

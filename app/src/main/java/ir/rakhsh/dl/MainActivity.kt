@@ -1,7 +1,5 @@
 package ir.rakhsh.dl
 
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
@@ -24,6 +22,7 @@ import ir.rakhsh.dl.data.prefs.ThemeMode
 import ir.rakhsh.dl.ui.RakhshNavHost
 import ir.rakhsh.dl.ui.lock.LockScreen
 import ir.rakhsh.dl.ui.theme.RakhshTheme
+import ir.rakhsh.dl.util.ClipboardLink
 import ir.rakhsh.dl.util.extractFirstUrl
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -120,18 +119,19 @@ class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             if (container.lock.locked.value) return@launch
             if (!container.settings.settings.first().clipboardPrompt) return@launch
-            val clip = readClipboardLink() ?: return@launch
+            val clip = ClipboardLink.read(this@MainActivity) ?: return@launch
             if (clip == lastOfferedClip) return@launch
             lastOfferedClip = clip
-            container.shareInbox.value = clip
+            // Only a fresh copy opens the form by itself; a link copied hours ago stays in the
+            // clipboard and is picked up the moment the user opens the form on purpose.
+            val copiedAt = ClipboardLink.copiedAt(this@MainActivity)
+            if (copiedAt != null && System.currentTimeMillis() - copiedAt > FRESH_CLIP_MS) {
+                return@launch
+            }
+            // A copied link fills the form; it never starts downloading on its own.
+            container.clipInbox.value = clip
         }
     }
-
-    private fun readClipboardLink(): String? = runCatching {
-        val manager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        val text = manager?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-        extractFirstUrl(text)
-    }.getOrNull()
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
@@ -168,6 +168,9 @@ class MainActivity : FragmentActivity() {
     }
 
     companion object {
+        /** A clipboard link older than this does not pop the form open on its own. */
+        private const val FRESH_CLIP_MS = 30 * 60 * 1000L
+
         /** Notification action: reveal the finished file's folder. */
         const val ACTION_SHOW_IN_FOLDER = "ir.rakhsh.dl.SHOW_IN_FOLDER"
         const val EXTRA_DOWNLOAD_ID = "download_id"

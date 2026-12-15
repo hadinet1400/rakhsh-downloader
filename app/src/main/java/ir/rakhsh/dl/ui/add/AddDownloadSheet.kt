@@ -49,6 +49,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +75,7 @@ import ir.rakhsh.dl.R
 import ir.rakhsh.dl.data.model.Category
 import ir.rakhsh.dl.ui.components.CategoryColors
 import ir.rakhsh.dl.ui.components.errorLabel
+import ir.rakhsh.dl.util.ClipboardLink
 import ir.rakhsh.dl.util.extractLinks
 import ir.rakhsh.dl.util.formatBytes
 import kotlinx.coroutines.delay
@@ -94,6 +96,7 @@ fun AddDownloadSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val viewModel: AddDownloadViewModel = viewModel(
         key = "add-sheet",
         factory = viewModelFactory { initializer { AddDownloadViewModel(container) } },
@@ -109,15 +112,41 @@ fun AddDownloadSheet(
     var startNow by remember { mutableStateOf(false) }
     var limitMb by remember { mutableStateOf(0f) }
     var invalid by remember { mutableStateOf(false) }
+    /** True once the user has typed in the link field, so the clipboard never overwrites it. */
+    var urlTyped by remember { mutableStateOf(false) }
+    /** The link came from the clipboard, so the form says where it came from. */
+    var fromClipboard by remember { mutableStateOf(false) }
 
     fun paste() {
         val text = clipboard.getText()?.text?.trim().orEmpty()
         if (text.isNotEmpty()) {
             url = text
             invalid = false
+            urlTyped = false
+            fromClipboard = false
             nameEdited = false
             categoryEdited = false
         }
+    }
+
+    // Opening the form is the moment to look at the clipboard: a copied link lands in the
+    // field by itself instead of waiting for the user to press paste.
+    LaunchedEffect(initialUrl) {
+        if (initialUrl.isNotBlank() || urlTyped || url.isNotBlank()) return@LaunchedEffect
+        val link = ClipboardLink.read(context) ?: return@LaunchedEffect
+        url = link
+        fromClipboard = true
+    }
+
+    // While the form is open, a fresh copy (from the in-app browser, for example) is picked
+    // up too — but only into an empty field the user has not touched.
+    DisposableEffect(context) {
+        val stop = ClipboardLink.observe(context) { link ->
+            if (urlTyped || url.isNotBlank()) return@observe
+            url = link
+            fromClipboard = true
+        }
+        onDispose { stop() }
     }
 
     // As soon as a link looks complete, ask the server what it is — ADM's editor does this too.
@@ -193,6 +222,8 @@ fun AddDownloadSheet(
                 onValueChange = {
                     url = it
                     invalid = false
+                    urlTyped = true
+                    fromClipboard = false
                     nameEdited = false
                     categoryEdited = false
                 },
@@ -250,6 +281,24 @@ fun AddDownloadSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 6.dp, top = 6.dp),
                 )
+            } else if (fromClipboard) {
+                Row(
+                    modifier = Modifier.padding(start = 6.dp, top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ContentPaste,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = stringResource(R.string.add_from_clipboard),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
 
             Spacer(Modifier.height(10.dp))
