@@ -9,7 +9,6 @@
     <string name="filter_all">All</string>
     <string name="filter_active">Active</string>
     <string name="filter_paused">Paused</string>
-    <string name="filter_done">Done</string>
     <string name="filter_failed">Failed</string>
 
     <string name="search_hint">Search downloads</string>
@@ -24,7 +23,6 @@
     <string name="action_resume">Resume</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_delete">Delete</string>
-    <string name="action_delete_file">Delete file too</string>
     <string name="action_more">More actions</string>
     <string name="action_open">Open</string>
     <string name="action_retry">Retry</string>
@@ -35,7 +33,6 @@
     <string name="action_resume_all">Resume all</string>
 
     <string name="add_title">New download</string>
-    <string name="add_url_label">Link</string>
     <string name="add_url_placeholder">https://example.com/file.zip</string>
     <string name="add_name_label">File name (optional)</string>
     <string name="add_name_placeholder">Detected automatically</string>
@@ -107,11 +104,9 @@
     <string name="detail_path">Location</string>
 
     <string name="toast_invalid_url">That link doesn’t look valid.</string>
-    <string name="delete_confirm">The file will be removed from your storage.</string>
 
     <string name="about_version">Version %1$s</string>
     <string name="about_license">Open source · MIT</string>
-    <string name="about_made_with">Made for people who download a lot.</string>
 
     <string name="special_badge">Plus</string>
     <string name="special_title">Rakhsh Plus</string>
@@ -184,11 +179,7 @@
     <string name="part_label">Part %1$d/%2$d</string>
 
     <string name="inspecting">Reading link details…</string>
-    <string name="inspect_hint">Paste a link — Rakhsh fetches its name, size and type.</string>
     <string name="inspect_no_name">Name detected from the link</string>
-    <string name="inspect_unknown_size">Unknown size</string>
-    <string name="inspect_resumable">Resume supported</string>
-    <string name="inspect_single_stream">Single stream</string>
 
     <string name="add_start_now">Start right away</string>
     <string name="add_start_now_desc">Put this first in the queue instead of waiting its turn.</string>
@@ -239,10 +230,6 @@
     <string name="browser_back">Back in history</string>
     <string name="browser_forward">Forward in history</string>
     <string name="browser_reload">Reload</string>
-    <string name="browser_idle">No page open</string>
-    <string name="browser_download_page">Download this page</string>
-    <string name="browser_hint_title">Open a site, then tap a file</string>
-    <string name="browser_hint_body">Any download link here goes straight into Rakhsh — with the real file name and size already filled in.</string>
 
     <string name="section_backup">Backup</string>
     <string name="backup_export">Export</string>
@@ -394,15 +381,12 @@
     <string name="browser_menu_incognito">Incognito (no history)</string>
     <string name="hero_waiting">Waiting for schedule</string>
     <string name="hero_title_active">Downloading</string>
-    <string name="hero_title_idle">Ready</string>
     <string name="hero_paused">Everything paused</string>
     <string name="hero_speed_caption">Current speed</string>
-    <string name="hero_free_caption">Free storage</string>
     <string name="hero_stat_active">Downloading</string>
     <string name="hero_stat_queued">Queued</string>
     <string name="hero_stat_free">Free</string>
     <string name="show_finished">Show %1$d finished download(s)</string>
-    <string name="hide_finished">Hide finished downloads</string>
     <string name="filter_with_count">%1$s · %2$d</string>
     <string name="action_select_all">Select all</string>
     <string name="empty_active_title">Nothing is downloading</string>
@@ -521,9 +505,7 @@
     <string name="search_no_results">Nothing found</string>
     <string name="search_no_results_hint">Try part of the file name or link, or clear the search.</string>
     <string name="add_link_hint">Paste a link — Rakhsh works out its name, size and type.</string>
-    <string name="add_link_ready">Link recognised</string>
     <string name="add_link_ready_many">%1$d links found in this text</string>
-    <string name="add_detect_title">Before it starts</string>
     <string name="add_detect_size">Size</string>
     <string name="add_detect_resume">Resumable</string>
     <string name="add_detect_single">Single stream</string>
@@ -548,7 +530,6 @@
     <string name="add_wifi_only_desc">Wait for Wi-Fi before this download starts.</string>
     <string name="add_charge_only">Only while charging</string>
     <string name="add_charge_only_desc">Wait for the charger before this download starts.</string>
-    <string name="item_wait_title">Start conditions</string>
     <string name="item_wifi_only">Wait for Wi-Fi</string>
     <string name="item_wifi_only_desc">Only start or resume while on Wi-Fi.</string>
     <string name="item_charge_only">Wait for charging</string>

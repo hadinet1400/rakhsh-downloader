@@ -16,9 +16,9 @@
 
 نسخهٔ امضاشدهٔ release (بیلد خودکار از آخرین `main`):
 
-**[⬇ دانلود rakhsh-release.apk](https://github.com/hadinet1400/rakhsh-downloader/releases/download/nightly/rakhsh-release.apk)**
+**[⬇ دانلود rakhsh-release.apk](https://github.com/signalmajazi/rakhsh-downloader/releases/download/nightly/rakhsh-release.apk)**
 
-اندروید ۷.۰ (API 24) به بالا · بستهٔ `ir.rakhsh.dl` · با پسوند `.debug` هم یک نسخهٔ دیباگ کنارش منتشر می‌شود.
+اندروید ۷.۰ (API 24) به بالا · بستهٔ `ir.rakhsh.dl`.
 
 هر بیلد جدید همان آدرس را به‌روز می‌کند و چون همیشه با یک کلید امضا می‌شود، روی نسخهٔ قبلی نصب می‌شود. دربارهٔ کلید امضا و چرخاندنش: [signing/README.md](signing/README.md).
 
@@ -30,7 +30,7 @@
 2. **هیچ‌وقت گم نمی‌شود** — بایت‌های هر قطعه جداگانه ذخیره می‌شوند. گوشی ری‌استارت شود، اپ kill شود یا شبکه قطع شود، از همان بایت ادامه می‌دهد. اگر فایل روی سرور عوض شده باشد (ETag / Last-Modified)، به‌جای فایل خراب از نو شروع می‌کند.
 3. **صفر اصطکاک** — از هر اپی Share کن، یا لینک را در مرورگر با رخش باز کن. فرم طولانی ندارد.
 
-## قابلیت‌های نسخهٔ ۰.۱
+## قابلیت‌ها
 
 ### موتور دانلود
 - دانلود چندبخشی با ۱ تا ۳۲ اتصال برای هر فایل
@@ -91,7 +91,7 @@
 ## ساختار پروژه
 
 ```
-app/src/main/java/app/rakhsh/downloader/
+app/src/main/java/ir/rakhsh/dl/
 ├── engine/       موتور دانلود، صف، سرویس پیش‌زمینه، اعلان
 │   ├── DownloadEngine.kt      تقسیم و انتقال موازی
 │   ├── DownloadManager.kt     صف، چرخهٔ عمر، هم‌گام‌سازی با دیتابیس
@@ -107,10 +107,12 @@ app/src/main/java/app/rakhsh/downloader/
 ## بیلد
 
 ### روی گیت‌هاب (پیشنهادی)
-هر push روی `main` یک APK دیباگ می‌سازد:
+هر push روی `main` یک APK امضاشدهٔ release می‌سازد و آن را در بخش
+**Releases** (تگ `nightly`) جایگزین می‌کند:
 
 1. مخزن را به گیت‌هاب push کنید.
-2. تب **Actions** → ورک‌فلوی **Build APK** → فایل `rakhsh-debug-apk` را از بخش Artifacts دانلود کنید.
+2. تب **Actions** → ورک‌فلوی **Build APK** وضعیت بیلد را نشان می‌دهد.
+3. فایل `rakhsh-release.apk` از بخش Releases قابل دانلود است.
 
 ### روی سیستم خودتان
 ```bash
@@ -153,4 +155,4 @@ MIT — [LICENSE](LICENSE)
 
 **Rakhsh** is a fast, ad-free Android download manager written in Kotlin with Jetpack Compose. It splits files into chunks pulled from a shared work queue, persists per-chunk byte offsets for exact resume, validates with `ETag`/`Last-Modified`, writes straight into `Downloads/Rakhsh` through MediaStore, and ships a Material 3 UI with full RTL and a Persian-first design.
 
-Build: `./gradlew assembleDebug` (JDK 17, compileSdk 35). CI builds a debug APK on every push to `main`.
+Build: `./gradlew assembleDebug` (JDK 17, compileSdk 35). CI builds a signed release APK on every push to `main` and publishes it to the `nightly` release.

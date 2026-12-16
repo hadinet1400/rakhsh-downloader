@@ -29,12 +29,6 @@ data class LinkInspection(
         get() = !inspecting && errorCode == null && (sizeBytes > 0 || fileName != null)
 }
 
-/** What we know about a link the user just typed. */
-data class LinkCheck(
-    val duplicate: Boolean = false,
-    val existingName: String? = null,
-)
-
 class AddDownloadViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _inspection = MutableStateFlow(LinkInspection())
@@ -127,13 +121,6 @@ class AddDownloadViewModel(private val container: AppContainer) : ViewModel() {
             }
         }
         return links.size
-    }
-
-    /** Queues the clipboard contents directly, used by the long-press shortcut. */
-    fun submitQuick(link: String) {
-        viewModelScope.launch {
-            container.manager.enqueue(DownloadRequest(url = link, priority = 1))
-        }
     }
 
     /** The best category guess we can make before the server answers. */

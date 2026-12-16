@@ -43,17 +43,6 @@ class LockStore(context: Context) {
         refresh()
     }
 
-    /** Removes the PIN; the lock cannot stay armed without one. */
-    fun clearPin() {
-        prefs.edit()
-            .remove(KEY_SALT)
-            .remove(KEY_HASH)
-            .putBoolean(KEY_ENABLED, false)
-            .putBoolean(KEY_BIOMETRIC, false)
-            .apply()
-        refresh()
-    }
-
     fun verify(pin: String): PinCheck {
         val salt = prefs.getString(KEY_SALT, null) ?: return PinCheck.Wrong(0)
         val hash = prefs.getString(KEY_HASH, null) ?: return PinCheck.Wrong(0)

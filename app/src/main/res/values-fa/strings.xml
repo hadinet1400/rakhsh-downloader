@@ -9,7 +9,6 @@
     <string name="filter_all">همه</string>
     <string name="filter_active">در حال دانلود</string>
     <string name="filter_paused">متوقف</string>
-    <string name="filter_done">تکمیل‌شده</string>
     <string name="filter_failed">ناموفق</string>
 
     <string name="search_hint">جست‌وجوی دانلودها</string>
@@ -24,7 +23,6 @@
     <string name="action_resume">ادامه</string>
     <string name="action_cancel">لغو</string>
     <string name="action_delete">حذف</string>
-    <string name="action_delete_file">فایل هم حذف شود</string>
     <string name="action_more">گزینه‌های بیشتر</string>
     <string name="action_open">باز کردن</string>
     <string name="action_retry">تلاش دوباره</string>
@@ -35,7 +33,6 @@
     <string name="action_resume_all">ادامهٔ همه</string>
 
     <string name="add_title">دانلود تازه</string>
-    <string name="add_url_label">لینک</string>
     <string name="add_url_placeholder">https://example.com/file.zip</string>
     <string name="add_name_label">نام فایل (اختیاری)</string>
     <string name="add_name_placeholder">خودکار تشخیص داده می‌شود</string>
@@ -107,11 +104,9 @@
     <string name="detail_path">محل ذخیره</string>
 
     <string name="toast_invalid_url">این لینک معتبر به نظر نمی‌رسد.</string>
-    <string name="delete_confirm">فایل هم از حافظهٔ گوشی حذف می‌شود.</string>
 
     <string name="about_version">نسخهٔ %1$s</string>
     <string name="about_license">متن‌باز · MIT</string>
-    <string name="about_made_with">برای کسانی که زیاد دانلود می‌کنند.</string>
 
     <string name="special_badge">ویژه</string>
     <string name="special_title">رخش ویژه</string>
@@ -184,11 +179,7 @@
     <string name="part_label">بخش %1$d از %2$d</string>
 
     <string name="inspecting">در حال خواندن اطلاعات لینک…</string>
-    <string name="inspect_hint">لینک را بچسبان — رخش نام، حجم و نوعش را می‌گیرد.</string>
     <string name="inspect_no_name">نام از روی لینک تشخیص داده شد</string>
-    <string name="inspect_unknown_size">حجم نامشخص</string>
-    <string name="inspect_resumable">ادامه‌پذیر</string>
-    <string name="inspect_single_stream">تک‌اتصال</string>
 
     <string name="add_start_now">شروع فوری</string>
     <string name="add_start_now_desc">به‌جای انتظار در صف، اول از همه شروع شود.</string>
@@ -239,10 +230,6 @@
     <string name="browser_back">عقب</string>
     <string name="browser_forward">جلو</string>
     <string name="browser_reload">بارگذاری دوباره</string>
-    <string name="browser_idle">صفحه‌ای باز نیست</string>
-    <string name="browser_download_page">دانلود همین صفحه</string>
-    <string name="browser_hint_title">سایت را باز کن، بعد روی فایل بزن</string>
-    <string name="browser_hint_body">هر لینک دانلودی اینجا مستقیم به رخش می‌رود — با نام و حجم واقعی فایل، از قبل پر شده.</string>
 
     <string name="section_backup">پشتیبان‌گیری</string>
     <string name="backup_export">خروجی</string>
@@ -394,15 +381,12 @@
     <string name="browser_menu_incognito">مرور ناشناس (بدون تاریخچه)</string>
     <string name="hero_waiting">در انتظار زمان‌بندی</string>
     <string name="hero_title_active">در حال دانلود</string>
-    <string name="hero_title_idle">آماده</string>
     <string name="hero_paused">همه متوقف شده</string>
     <string name="hero_speed_caption">سرعت لحظه‌ای</string>
-    <string name="hero_free_caption">فضای آزاد حافظه</string>
     <string name="hero_stat_active">در حال دانلود</string>
     <string name="hero_stat_queued">در صف</string>
     <string name="hero_stat_free">آزاد</string>
     <string name="show_finished">نمایش %1$d دانلود تمام‌شده</string>
-    <string name="hide_finished">پنهان کردن تمام‌شده‌ها</string>
     <string name="filter_with_count">%1$s · %2$d</string>
     <string name="action_select_all">انتخاب همه</string>
     <string name="empty_active_title">چیزی در حال دانلود نیست</string>
@@ -521,9 +505,7 @@
     <string name="search_no_results">چیزی پیدا نشد</string>
     <string name="search_no_results_hint">بخشی از نام فایل یا آدرس لینک را بنویس، یا جست‌وجو را پاک کن.</string>
     <string name="add_link_hint">لینک را اینجا بچسبان؛ رخش نام، حجم و نوعش را خودش می‌فهمد.</string>
-    <string name="add_link_ready">لینک شناسایی شد</string>
     <string name="add_link_ready_many">%1$d لینک در این متن پیدا شد</string>
-    <string name="add_detect_title">پیش از شروع</string>
     <string name="add_detect_size">حجم</string>
     <string name="add_detect_resume">ادامه‌پذیر</string>
     <string name="add_detect_single">یک‌مرحله‌ای</string>
@@ -548,7 +530,6 @@
     <string name="add_wifi_only_desc">این دانلود تا وصل شدن وای‌فای شروع نمی‌شود.</string>
     <string name="add_charge_only">فقط هنگام شارژ</string>
     <string name="add_charge_only_desc">این دانلود تا وصل شدن شارژر شروع نمی‌شود.</string>
-    <string name="item_wait_title">شرایط شروع</string>
     <string name="item_wifi_only">فقط با وای‌فای</string>
     <string name="item_wifi_only_desc">فقط با وای‌فای شروع یا ادامه بده.</string>
     <string name="item_charge_only">فقط هنگام شارژ</string>

@@ -200,21 +200,6 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
         container.settings.setSortOrder(value)
     }
 
-    fun addDownload(url: String, name: String?, category: Category): Boolean {
-        val trimmed = url.trim()
-        if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) return false
-        viewModelScope.launch {
-            container.manager.enqueue(
-                DownloadRequest(
-                    url = trimmed,
-                    fileName = name?.trim()?.takeIf { it.isNotEmpty() },
-                    category = category,
-                ),
-            )
-        }
-        return true
-    }
-
     fun pause(id: Long) = viewModelScope.launch { container.manager.pause(id) }
 
     fun resume(id: Long) = viewModelScope.launch { container.manager.resume(id) }
@@ -226,8 +211,6 @@ class DownloadsViewModel(private val container: AppContainer) : ViewModel() {
     fun openFile(id: Long) = performFileAction(id, FileAction.OPEN)
 
     fun showInFolder(id: Long) = performFileAction(id, FileAction.SHOW_IN_FOLDER)
-
-    fun shareFile(id: Long) = performFileAction(id, FileAction.SHARE)
 
     fun dismissMessage() {
         _message.value = null

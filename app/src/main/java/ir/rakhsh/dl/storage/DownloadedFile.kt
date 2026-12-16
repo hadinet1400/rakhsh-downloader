@@ -241,55 +241,6 @@ object FileActions {
         }.getOrNull()
     }
 
-    /** Every URI shape that might point at the file's folder, most specific first. */
-    fun folderCandidates(context: Context, entity: DownloadEntity): List<Uri> {
-        val result = LinkedHashSet<Uri>()
-
-        // 1. The SAF tree the user granted, stepping up to the file's own directory.
-        val tree = entity.treeUri
-        if (!tree.isNullOrBlank()) {
-            val treeUri = runCatching { Uri.parse(tree) }.getOrNull()
-            val docId = entity.treePath
-                ?.let { runCatching { DocumentsContract.getDocumentId(Uri.parse(it)) }.getOrNull() }
-                ?: treeUri?.let { runCatching { DocumentsContract.getTreeDocumentId(it) }.getOrNull() }
-            if (treeUri != null && docId != null) {
-                runCatching {
-                    result += DocumentsContract.buildDocumentUriUsingTree(treeUri, parentDocumentId(docId))
-                }
-            }
-        }
-
-        val path = entity.localPath ?: return result.toList()
-
-        // 2. A MediaStore row: its folder is described by RELATIVE_PATH.
-        val relative = if (path.startsWith("content:")) {
-            relativePathOf(context, Uri.parse(path))
-        } else {
-            runCatching {
-                val root = android.os.Environment.getExternalStorageDirectory()
-                File(path).parentFile?.relativeTo(root)?.path
-            }.getOrNull()
-        }
-
-        if (!relative.isNullOrBlank()) {
-            val docId = folderDocumentId(relative) ?: ""
-            if (docId.isNotEmpty()) {
-                runCatching { result += DocumentsContract.buildTreeDocumentUri(EXTERNAL_STORAGE_AUTHORITY, docId) }
-                runCatching { result += DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, docId) }
-            }
-        }
-
-        // 3. The Downloads root is always present, so it is a decent last try.
-        runCatching {
-            result += DocumentsContract.buildTreeDocumentUri(EXTERNAL_STORAGE_AUTHORITY, "primary:Download")
-        }
-        runCatching {
-            result += DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, "primary:Download")
-        }
-
-        return result.toList()
-    }
-
     private fun copyFolderPath(context: Context, entity: DownloadEntity): FileActionResult {
         copy(context, locationLabel(context, entity))
         return FileActionResult.Copied
@@ -345,38 +296,6 @@ object FileActions {
         }.getOrNull()
     }
 
-    /** The folder shown by the system file manager, for the three storage shapes. */
-    fun folderUri(context: Context, entity: DownloadEntity): Uri? {
-        // 1. SAF: reuse the granted tree and step up to the file's own directory.
-        val tree = entity.treeUri
-        val treePath = entity.treePath
-        if (!tree.isNullOrBlank()) {
-            val treeUri = runCatching { Uri.parse(tree) }.getOrNull() ?: return null
-            val docId = treePath?.let { runCatching { DocumentsContract.getDocumentId(Uri.parse(it)) }.getOrNull() }
-                ?: runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
-                ?: return null
-            val parent = parentDocumentId(docId)
-            return runCatching {
-                DocumentsContract.buildDocumentUriUsingTree(treeUri, parent)
-            }.getOrNull()
-        }
-
-        val path = entity.localPath ?: return null
-
-        // 2. MediaStore: ask the row where it lives, then point DocumentsUI at that folder.
-        if (path.startsWith("content:")) {
-            val relative = relativePathOf(context, Uri.parse(path)) ?: return null
-            return documentUriFor(relative.trimEnd('/'))
-        }
-
-        // 3. Plain path on shared storage.
-        val file = File(path)
-        val root = android.os.Environment.getExternalStorageDirectory()
-        val relative = runCatching { file.parentFile?.relativeTo(root)?.path }.getOrNull()
-            ?: return documentUriFor("Download")
-        return documentUriFor(relative)
-    }
-
     /** A readable location such as "Download/Rakhsh/Video" or the raw path for odd URIs. */
     fun locationLabel(context: Context, entity: DownloadEntity): String {
         entity.treePath?.takeIf { it.isNotBlank() }?.let { treePath ->
@@ -409,11 +328,6 @@ object FileActions {
             }
         }
     }.getOrNull()
-
-    private fun documentUriFor(relativePath: String): Uri? {
-        val docId = folderDocumentId(relativePath) ?: return null
-        return DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, docId)
-    }
 
     private fun Intent.newTaskIfNeeded(context: Context): Intent {
         if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

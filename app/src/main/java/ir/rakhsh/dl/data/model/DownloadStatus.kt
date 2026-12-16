@@ -12,9 +12,6 @@ enum class DownloadStatus {
 
     val isActive: Boolean
         get() = this == CONNECTING || this == DOWNLOADING
-
-    val isFinished: Boolean
-        get() = this == COMPLETED || this == FAILED || this == CANCELED
 }
 
 enum class Category(val folder: String) {

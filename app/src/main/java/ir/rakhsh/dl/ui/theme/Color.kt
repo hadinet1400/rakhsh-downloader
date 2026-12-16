@@ -8,11 +8,9 @@ import androidx.compose.ui.graphics.Color
  * shadows usually do.
  */
 val Teal = Color(0xFF0E9F94)
-val TealDeep = Color(0xFF06736B)
 val TealSoft = Color(0xFFD6F4F0)
 /** The far end of the signature primary gradient; teal flows into this blue. */
 val SoftBlue = Color(0xFF2F7BF6)
-val SoftSky = Color(0xFFEAF4FF)
 val Lavender = Color(0xFF6D5BD0)
 val LavenderSoft = Color(0xFFE9E3FF)
 val Apricot = Color(0xFFE08A2B)
@@ -65,14 +63,3 @@ val DarkError = Color(0xFFFFB4AB)
 val AmoledBackground = Color(0xFF000000)
 val AmoledSurface = Color(0xFF080B0F)
 val AmoledSurfaceVariant = Color(0xFF161D27)
-
-/** Pastel tile backgrounds, one per file kind; icons stay saturated on top of them. */
-object TileTints {
-    val Mint = Color(0xFFD8F3EF)
-    val Lavender = Color(0xFFE9E3FF)
-    val Peach = Color(0xFFFFE8DA)
-    val Sky = Color(0xFFDCEBFF)
-    val Pink = Color(0xFFFFE1EC)
-    val Butter = Color(0xFFFFF1D6)
-    val Slate = Color(0xFFE7EDF5)
-}

@@ -50,18 +50,6 @@ interface DownloadDao {
     @Query("DELETE FROM downloads WHERE status = 'COMPLETED'")
     suspend fun deleteCompleted()
 
-    @Query(
-        "UPDATE downloads SET status = :status, downloadedBytes = :downloaded, " +
-            "totalBytes = :total, errorMessage = :error WHERE id = :id",
-    )
-    suspend fun updateProgress(
-        id: Long,
-        status: DownloadStatus,
-        downloaded: Long,
-        total: Long,
-        error: String?,
-    )
-
     @Query("UPDATE downloads SET downloadedBytes = :downloaded, totalBytes = :total WHERE id = :id")
     suspend fun updateProgressOnly(id: Long, downloaded: Long, total: Long)
 
@@ -127,9 +115,6 @@ interface DownloadDao {
 
     @Query("DELETE FROM download_parts WHERE downloadId = :id")
     suspend fun clearParts(id: Long)
-
-    @Query("UPDATE download_parts SET downloaded = :downloaded, done = :done WHERE downloadId = :id AND idx = :idx")
-    suspend fun updatePart(id: Long, idx: Int, downloaded: Long, done: Boolean)
 
     @Query("UPDATE downloads SET wifiOnly = :wifiOnly, chargeOnly = :chargeOnly WHERE id = :id")
     suspend fun updateWaitFlags(id: Long, wifiOnly: Boolean, chargeOnly: Boolean)

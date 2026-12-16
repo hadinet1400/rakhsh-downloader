@@ -38,7 +38,6 @@ class AppLockController(context: Context) {
      * file name and the folder to anyone holding the phone.
      */
     private val _heldLinks = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
-    val heldLinks: kotlinx.coroutines.flow.StateFlow<List<String>> = _heldLinks
 
     fun holdLink(link: String) {
         _heldLinks.value = _heldLinks.value + link

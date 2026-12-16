@@ -354,45 +354,6 @@ fun SoftSecondaryButton(
     }
 }
 
-/** A pill filter chip: mint fill and teal rim when active, white with hairline otherwise. */
-@Composable
-fun SoftChip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    leading: (@Composable () -> Unit)? = null,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val shape = CircleShape
-    Row(
-        modifier = modifier
-            .clip(shape)
-            .background(if (selected) scheme.primaryContainer else scheme.surface)
-            .border(
-                width = 1.dp,
-                color = if (selected) scheme.primary.copy(alpha = 0.45f) else scheme.outlineVariant,
-                shape = shape,
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (leading != null) {
-            leading()
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-            maxLines = 1,
-            softWrap = false,
-        )
-    }
-}
-
 /** A rounded confirmation card with the gradient primary action on the reading side. */
 @Composable
 fun SoftDialog(

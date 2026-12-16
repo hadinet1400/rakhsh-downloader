@@ -1,9 +1,7 @@
 package ir.rakhsh.dl.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -23,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,13 +27,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +41,6 @@ import ir.rakhsh.dl.ui.components.IconTile
 import ir.rakhsh.dl.ui.components.RowChevron
 import ir.rakhsh.dl.ui.components.SectionHeader
 import ir.rakhsh.dl.ui.components.SoftCard
-import ir.rakhsh.dl.ui.components.SoftRowCard
 import ir.rakhsh.dl.data.prefs.SortOrder
 
 /** Shared building blocks for every settings screen, so all pages look and behave alike. */
@@ -230,18 +221,6 @@ fun InfoRow(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-}
-
-/** A tappable row that opens another settings page. */
-@Composable
-fun MenuRow(
-    title: String,
-    summary: String,
-    onClick: () -> Unit,
-    icon: ImageVector? = null,
-    tint: Color = MaterialTheme.colorScheme.primary,
-) {
-    SoftRowCard(onClick = onClick) { MenuRowContent(title, summary, onClick, icon, tint) }
 }
 
 /** The same row without its own card, for rows grouped inside one [SoftCard]. */
