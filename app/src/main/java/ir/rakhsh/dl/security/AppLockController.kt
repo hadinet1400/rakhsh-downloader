@@ -19,6 +19,18 @@ class AppLockController(context: Context) {
 
     private var leftAt = 0L
     private var wasPaused = false
+    /** Set while the app itself opens a system screen (permission prompt, settings). */
+    private var internalRoundTripUntil = 0L
+
+    /**
+     * The permission prompt and system settings are the app's own detour, not the user
+     * leaving. Without this, returning from them could slam the lock screen in their face.
+     */
+    fun armInternalRoundTrip() {
+        if (!_locked.value) {
+            internalRoundTripUntil = SystemClock.elapsedRealtime() + 30_000L
+        }
+    }
 
     /**
      * Links handed over from other apps wait here while the app is locked. Without this, a
@@ -62,7 +74,17 @@ class AppLockController(context: Context) {
         }
         if (_locked.value) {
             wasPaused = false
+            internalRoundTripUntil = 0L
             return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (internalRoundTripUntil > 0L) {
+            val stillTheDetour = now <= internalRoundTripUntil
+            internalRoundTripUntil = 0L
+            if (stillTheDetour) {
+                wasPaused = false
+                return
+            }
         }
         if (!wasPaused) {
             // First entry after a cold start: the app must open locked.

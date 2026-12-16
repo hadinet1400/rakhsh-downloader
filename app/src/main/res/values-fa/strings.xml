@@ -121,6 +121,13 @@
     <string name="permission_notif_body">رخش برای نمایش پیشرفت و اعلام پایان به آن نیاز دارد.</string>
     <string name="permission_notif_allow">اجازه می‌دهم</string>
     <string name="permission_notif_later">بعداً</string>
+    <string name="permission_blocked_title">اعلان‌ها خاموش است</string>
+    <string name="permission_blocked_body">اندروید اجازهٔ نمایش پنجره را نداد. اعلان‌های رخش را از تنظیمات سیستم روشن کن.</string>
+    <string name="permission_open_settings">باز کردن تنظیمات</string>
+    <string name="permission_granted_pill">اعلان روشن</string>
+    <string name="permission_not_granted_pill">اعلان خاموش</string>
+    <string name="permission_enable">روشن کردن اعلان‌ها</string>
+    <string name="permission_system_title">اجازهٔ سیستم</string>
 
     <string name="action_sort">مرتب‌سازی</string>
     <string name="action_clear_completed">پاک کردن تکمیل‌شده‌ها</string>

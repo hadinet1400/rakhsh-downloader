@@ -107,6 +107,15 @@ class DownloadService : Service() {
         super.onDestroy()
     }
 
+    /**
+     * Android 15+ caps data-sync foreground services at six hours. When that limit hits,
+     * step out of the foreground cleanly instead of letting the system kill the process.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf(startId)
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {

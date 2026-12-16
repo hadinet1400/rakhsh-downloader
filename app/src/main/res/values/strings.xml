@@ -121,6 +121,13 @@
     <string name="permission_notif_body">Rakhsh needs them to show progress and finish alerts.</string>
     <string name="permission_notif_allow">Allow</string>
     <string name="permission_notif_later">Later</string>
+    <string name="permission_blocked_title">Notifications are switched off</string>
+    <string name="permission_blocked_body">Android has blocked the prompt. Switch on notifications for Rakhsh in the system settings.</string>
+    <string name="permission_open_settings">Open settings</string>
+    <string name="permission_granted_pill">Notifications on</string>
+    <string name="permission_not_granted_pill">Notifications off</string>
+    <string name="permission_enable">Turn on notifications</string>
+    <string name="permission_system_title">System permission</string>
 
     <string name="action_sort">Sort</string>
     <string name="action_clear_completed">Clear completed</string>

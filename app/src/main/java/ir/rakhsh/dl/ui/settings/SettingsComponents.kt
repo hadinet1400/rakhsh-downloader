@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.ui.components.IconTile
 import ir.rakhsh.dl.ui.components.RowChevron
+import ir.rakhsh.dl.ui.components.SectionHeader
 import ir.rakhsh.dl.ui.components.SoftCard
 import ir.rakhsh.dl.ui.components.SoftRowCard
 import ir.rakhsh.dl.data.prefs.SortOrder
@@ -57,12 +58,8 @@ import ir.rakhsh.dl.data.prefs.SortOrder
 fun SettingsCard(title: String?, content: @Composable () -> Unit) {
     Column {
         if (title != null) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
-            )
+            SectionHeader(title)
+            Spacer(Modifier.height(8.dp))
         }
         SoftCard {
             Column(content = { content() })
@@ -244,32 +241,56 @@ fun MenuRow(
     icon: ImageVector? = null,
     tint: Color = MaterialTheme.colorScheme.primary,
 ) {
-    SoftRowCard(onClick = onClick) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) {
-                IconTile(icon = icon, tint = tint, size = 40.dp)
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            RowChevron()
+    SoftRowCard(onClick = onClick) { MenuRowContent(title, summary, onClick, icon, tint) }
+}
+
+/** The same row without its own card, for rows grouped inside one [SoftCard]. */
+@Composable
+fun MenuRowFlat(
+    title: String,
+    summary: String,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+    tint: Color = MaterialTheme.colorScheme.primary,
+) {
+    MenuRowContent(title, summary, onClick, icon, tint)
+}
+
+@Composable
+private fun MenuRowContent(
+    title: String,
+    summary: String,
+    onClick: () -> Unit,
+    icon: ImageVector?,
+    tint: Color,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            IconTile(icon = icon, tint = tint, size = 40.dp)
+            Spacer(Modifier.width(12.dp))
         }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        RowChevron()
     }
 }
 

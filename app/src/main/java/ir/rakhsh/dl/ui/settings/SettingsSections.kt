@@ -1,5 +1,7 @@
 package ir.rakhsh.dl.ui.settings
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -75,6 +77,12 @@ import ir.rakhsh.dl.data.prefs.AccentColor
 import ir.rakhsh.dl.data.prefs.SortOrder
 import ir.rakhsh.dl.data.prefs.ThemeMode
 import ir.rakhsh.dl.data.prefs.UserAgentMode
+import ir.rakhsh.dl.ui.canAskNotificationPermission
+import ir.rakhsh.dl.ui.components.SoftPill
+import ir.rakhsh.dl.ui.components.SoftPrimaryButton
+import ir.rakhsh.dl.ui.components.SoftSecondaryButton
+import ir.rakhsh.dl.ui.notificationsAllowed
+import ir.rakhsh.dl.ui.openNotificationSettings
 import ir.rakhsh.dl.util.formatBytes
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -263,6 +271,28 @@ fun AppearanceSettingsScreen(container: AppContainer, onBack: () -> Unit) {
 fun NotificationsSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     val viewModel = rememberSettingsViewModel(container)
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(context.notificationsAllowed()) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        allowed = granted || context.notificationsAllowed()
+        // Permanently denied: the prompt no longer appears, so lead the user to settings.
+        if (!allowed && !context.canAskNotificationPermission()) {
+            container.lock.armInternalRoundTrip()
+            context.openNotificationSettings()
+        }
+    }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                allowed = context.notificationsAllowed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     SettingsScaffold(
         title = stringResource(R.string.section_notifications),
@@ -273,6 +303,65 @@ fun NotificationsSettingsScreen(container: AppContainer, onBack: () -> Unit) {
             contentPadding = pagePadding,
             verticalArrangement = pageSpacing,
         ) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                item {
+                    SettingsCard(title = stringResource(R.string.permission_system_title)) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(R.string.section_notifications),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                SoftPill(
+                                    text = if (allowed) {
+                                        stringResource(R.string.permission_granted_pill)
+                                    } else {
+                                        stringResource(R.string.permission_not_granted_pill)
+                                    },
+                                    tint = if (allowed) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    },
+                                    background = if (allowed) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)
+                                    },
+                                )
+                            }
+                            if (!allowed) {
+                                SoftPrimaryButton(
+                                    text = stringResource(R.string.permission_enable),
+                                    onClick = {
+                                        container.lock.armInternalRoundTrip()
+                                        val started = runCatching {
+                                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }.isSuccess
+                                        if (!started) context.openNotificationSettings()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    height = 46.dp,
+                                )
+                                SoftSecondaryButton(
+                                    text = stringResource(R.string.permission_open_settings),
+                                    onClick = {
+                                        container.lock.armInternalRoundTrip()
+                                        context.openNotificationSettings()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    height = 46.dp,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             item {
                 SettingsCard(title = null) {
                     SwitchRow(

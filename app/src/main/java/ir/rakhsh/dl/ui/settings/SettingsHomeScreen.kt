@@ -61,6 +61,10 @@ import ir.rakhsh.dl.data.prefs.SpeedPreset
 import ir.rakhsh.dl.ui.components.IconTile
 import ir.rakhsh.dl.ui.components.SectionHeader
 import ir.rakhsh.dl.ui.components.SoftCard
+import ir.rakhsh.dl.ui.components.SoftDivider
+import ir.rakhsh.dl.ui.components.SoftIconButton
+import ir.rakhsh.dl.ui.components.SoftPill
+import ir.rakhsh.dl.ui.components.SoftTopBar
 
 /** Routes for the settings sub-pages; also used by the nav host. */
 object SettingsRoutes {
@@ -91,18 +95,15 @@ fun SettingsHomeScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.tab_settings),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
+            SoftTopBar {
+                Text(
+                    text = stringResource(R.string.tab_settings),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                SoftPill(text = "v" + ir.rakhsh.dl.BuildConfig.VERSION_NAME)
+            }
         },
     ) { padding ->
         LazyColumn(
@@ -119,99 +120,99 @@ fun SettingsHomeScreen(
             item { SectionHeader(stringResource(R.string.settings_group_behaviour)) }
 
             item {
-                MenuRow(
-                    title = stringResource(R.string.section_download),
-                    summary = stringResource(
-                        R.string.menu_download_summary,
-                        settings.maxConcurrent,
-                        settings.connectionsPerDownload,
-                    ),
-                    icon = Icons.Filled.Tune, tint = Color(0xFF0E9F94),
-                    onClick = { onOpen(SettingsRoutes.DOWNLOAD) },
-                )
-            }
-            item {
-                MenuRow(
-                    title = stringResource(R.string.section_schedule),
-                    summary = if (settings.scheduleEnabled) {
-                        stringResource(
-                            R.string.menu_schedule_on,
-                            formatHour(settings.scheduleStartHour),
-                            formatHour(settings.scheduleEndHour),
+                SoftCard {
+                    Column {
+                        MenuRowFlat(
+                            title = stringResource(R.string.section_download),
+                            summary = stringResource(
+                                R.string.menu_download_summary,
+                                settings.maxConcurrent,
+                                settings.connectionsPerDownload,
+                            ),
+                            icon = Icons.Filled.Tune, tint = Color(0xFF0E9F94),
+                            onClick = { onOpen(SettingsRoutes.DOWNLOAD) },
                         )
-                    } else {
-                        stringResource(R.string.menu_schedule_off)
-                    },
-                    icon = Icons.Filled.Schedule, tint = Color(0xFFE08A2B),
-                    onClick = { onOpen(SettingsRoutes.SCHEDULE) },
-                )
-            }
-            item {
-                MenuRow(
-                    title = stringResource(R.string.section_appearance),
-                    summary = stringResource(R.string.menu_appearance_summary),
-                    icon = Icons.Filled.Brush, tint = Color(0xFF6D5BD0),
-                    onClick = { onOpen(SettingsRoutes.APPEARANCE) },
-                )
-            }
-            item {
-                MenuRow(
-                    title = stringResource(R.string.section_notifications),
-                    summary = stringResource(R.string.menu_notifications_summary),
-                    icon = Icons.Filled.Notifications, tint = Color(0xFFE11D48),
-                    onClick = { onOpen(SettingsRoutes.NOTIFICATIONS) },
-                )
-            }
-            item {
-                MenuRow(
-                    title = stringResource(R.string.section_network),
-                    summary = stringResource(R.string.menu_network_summary),
-                    icon = Icons.Filled.Wifi, tint = Color(0xFF2563EB),
-                    onClick = { onOpen(SettingsRoutes.NETWORK) },
-                )
+                        SoftDivider()
+                        MenuRowFlat(
+                            title = stringResource(R.string.section_schedule),
+                            summary = if (settings.scheduleEnabled) {
+                                stringResource(
+                                    R.string.menu_schedule_on,
+                                    formatHour(settings.scheduleStartHour),
+                                    formatHour(settings.scheduleEndHour),
+                                )
+                            } else {
+                                stringResource(R.string.menu_schedule_off)
+                            },
+                            icon = Icons.Filled.Schedule, tint = Color(0xFFE08A2B),
+                            onClick = { onOpen(SettingsRoutes.SCHEDULE) },
+                        )
+                        SoftDivider()
+                        MenuRowFlat(
+                            title = stringResource(R.string.section_appearance),
+                            summary = stringResource(R.string.menu_appearance_summary),
+                            icon = Icons.Filled.Brush, tint = Color(0xFF6D5BD0),
+                            onClick = { onOpen(SettingsRoutes.APPEARANCE) },
+                        )
+                        SoftDivider()
+                        MenuRowFlat(
+                            title = stringResource(R.string.section_notifications),
+                            summary = stringResource(R.string.menu_notifications_summary),
+                            icon = Icons.Filled.Notifications, tint = Color(0xFFE11D48),
+                            onClick = { onOpen(SettingsRoutes.NOTIFICATIONS) },
+                        )
+                        SoftDivider()
+                        MenuRowFlat(
+                            title = stringResource(R.string.section_network),
+                            summary = stringResource(R.string.menu_network_summary),
+                            icon = Icons.Filled.Wifi, tint = Color(0xFF2563EB),
+                            onClick = { onOpen(SettingsRoutes.NETWORK) },
+                        )
+                    }
+                }
             }
 
             item { SectionHeader(stringResource(R.string.settings_group_data)) }
 
             item {
-                MenuRow(
-                    title = stringResource(R.string.section_security),
-                    summary = stringResource(R.string.menu_security_summary),
-                    icon = Icons.Filled.Security, tint = Color(0xFFDC2626),
-                    onClick = { onOpen(SettingsRoutes.SECURITY) },
-                )
-            }
-            item {
-                MenuRow(
-                    title = stringResource(R.string.section_storage),
-                    summary = viewModel.storageLabel,
-                    icon = Icons.Filled.Folder, tint = Color(0xFF0891B2),
-                    onClick = { onOpen(SettingsRoutes.STORAGE) },
-                )
-            }
-            item {
-                MenuRow(
-                    title = stringResource(R.string.section_backup),
-                    summary = stringResource(R.string.menu_backup_summary),
-                    icon = Icons.Filled.CloudUpload, tint = Color(0xFF16A34A),
-                    onClick = { onOpen(SettingsRoutes.BACKUP) },
-                )
-            }
-            item {
-                MenuRow(
-                    title = stringResource(R.string.section_privacy_policy),
-                    summary = stringResource(R.string.menu_privacy_summary),
-                    icon = Icons.Filled.Policy, tint = Color(0xFF7C3AED),
-                    onClick = { onOpen(SettingsRoutes.PRIVACY) },
-                )
-            }
-            item {
-                MenuRow(
-                    title = stringResource(R.string.section_about_support),
-                    summary = stringResource(R.string.menu_about_summary),
-                    icon = Icons.Filled.Info, tint = Color(0xFF64748B),
-                    onClick = { onOpen(SettingsRoutes.ABOUT) },
-                )
+                SoftCard {
+                    Column {
+                        MenuRowFlat(
+                            title = stringResource(R.string.section_security),
+                            summary = stringResource(R.string.menu_security_summary),
+                            icon = Icons.Filled.Security, tint = Color(0xFFDC2626),
+                            onClick = { onOpen(SettingsRoutes.SECURITY) },
+                        )
+                        SoftDivider()
+                        MenuRowFlat(
+                            title = stringResource(R.string.section_storage),
+                            summary = viewModel.storageLabel,
+                            icon = Icons.Filled.Folder, tint = Color(0xFF0891B2),
+                            onClick = { onOpen(SettingsRoutes.STORAGE) },
+                        )
+                        SoftDivider()
+                        MenuRowFlat(
+                            title = stringResource(R.string.section_backup),
+                            summary = stringResource(R.string.menu_backup_summary),
+                            icon = Icons.Filled.CloudUpload, tint = Color(0xFF16A34A),
+                            onClick = { onOpen(SettingsRoutes.BACKUP) },
+                        )
+                        SoftDivider()
+                        MenuRowFlat(
+                            title = stringResource(R.string.section_privacy_policy),
+                            summary = stringResource(R.string.menu_privacy_summary),
+                            icon = Icons.Filled.Policy, tint = Color(0xFF7C3AED),
+                            onClick = { onOpen(SettingsRoutes.PRIVACY) },
+                        )
+                        SoftDivider()
+                        MenuRowFlat(
+                            title = stringResource(R.string.section_about_support),
+                            summary = stringResource(R.string.menu_about_summary),
+                            icon = Icons.Filled.Info, tint = Color(0xFF64748B),
+                            onClick = { onOpen(SettingsRoutes.ABOUT) },
+                        )
+                    }
+                }
             }
 
             item { PlusCard() }
@@ -341,20 +342,22 @@ fun SettingsScaffold(
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text(title, fontWeight = FontWeight.SemiBold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
+            SoftTopBar {
+                SoftIconButton(
+                    onClick = onBack,
+                    icon = Icons.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         },
         content = content,
     )

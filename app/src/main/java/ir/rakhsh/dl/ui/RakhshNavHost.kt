@@ -1,29 +1,32 @@
 package ir.rakhsh.dl.ui
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,14 +34,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import ir.rakhsh.dl.data.model.DownloadRequest
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import androidx.core.content.ContextCompat
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -48,9 +52,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import ir.rakhsh.dl.AppContainer
 import ir.rakhsh.dl.R
+import ir.rakhsh.dl.data.model.DownloadRequest
 import ir.rakhsh.dl.data.prefs.AppSettings
 import ir.rakhsh.dl.ui.add.AddDownloadSheet
 import ir.rakhsh.dl.ui.browser.BrowserScreen
+import ir.rakhsh.dl.ui.components.SoftDialog
 import ir.rakhsh.dl.ui.detail.DetailScreen
 import ir.rakhsh.dl.ui.downloads.DownloadsScreen
 import ir.rakhsh.dl.ui.settings.AboutSettingsScreen
@@ -59,12 +65,14 @@ import ir.rakhsh.dl.ui.settings.BackupSettingsScreen
 import ir.rakhsh.dl.ui.settings.DownloadSettingsScreen
 import ir.rakhsh.dl.ui.settings.NetworkSettingsScreen
 import ir.rakhsh.dl.ui.settings.NotificationsSettingsScreen
-import ir.rakhsh.dl.ui.settings.ScheduleSettingsScreen
-import ir.rakhsh.dl.ui.settings.SettingsHomeScreen
 import ir.rakhsh.dl.ui.settings.PrivacyPolicyScreen
+import ir.rakhsh.dl.ui.settings.ScheduleSettingsScreen
 import ir.rakhsh.dl.ui.settings.SecuritySettingsScreen
+import ir.rakhsh.dl.ui.settings.SettingsHomeScreen
 import ir.rakhsh.dl.ui.settings.SettingsRoutes
 import ir.rakhsh.dl.ui.settings.StorageSettingsScreen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private object Routes {
@@ -88,23 +96,48 @@ fun RakhshNavHost(container: AppContainer) {
     var pendingUrl by remember { mutableStateOf("") }
 
     val context = LocalContext.current
-    val settings by container.settings.settings
-        .collectAsStateWithLifecycle(initialValue = AppSettings())
+    // Null until the stored settings have really been read; the first frame's defaults must
+    // never count as "the user has already answered the notification question".
+    val storedSettings by container.settings.settings
+        .collectAsStateWithLifecycle<AppSettings?>(initialValue = null)
     var askForNotifications by remember { mutableStateOf(false) }
+    var askPermissionAfterDialog by remember { mutableStateOf(false) }
+    var showBlockedHint by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) { }
+    ) { granted ->
+        // After a permanent denial the system shows nothing; point at the settings page.
+        if (!granted && !context.canAskNotificationPermission()) {
+            showBlockedHint = true
+        }
+    }
 
-    LaunchedEffect(settings.notificationAsked) {
+    LaunchedEffect(storedSettings?.notificationAsked) {
+        val asked = storedSettings?.notificationAsked ?: return@LaunchedEffect
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
-        if (settings.notificationAsked) return@LaunchedEffect
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) askForNotifications = true
+        if (asked) return@LaunchedEffect
+        if (context.notificationsAllowed()) return@LaunchedEffect
+        // Remember that the question was asked before showing it, so it can never come
+        // back by itself on the next cold start.
         container.settings.setNotificationAsked(true)
+        askForNotifications = true
+    }
+
+    // The system prompt starts only after the in-app card is gone. Launching a permission
+    // request while that dialog window is still dismissing is what closed the app on newer
+    // Android versions.
+    LaunchedEffect(askPermissionAfterDialog) {
+        if (!askPermissionAfterDialog) return@LaunchedEffect
+        // Give the dialog window time to finish dismissing before the system prompt opens;
+        // the flag is cleared afterwards so this effect is not cancelled mid-wait.
+        delay(250)
+        askPermissionAfterDialog = false
+        container.lock.armInternalRoundTrip()
+        val started = runCatching {
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }.isSuccess
+        if (!started) context.openNotificationSettings()
     }
 
     val locked by container.lock.locked.collectAsStateWithLifecycle()
@@ -160,58 +193,18 @@ fun RakhshNavHost(container: AppContainer) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
-                Column {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant),
-                    )
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 0.dp,
-                    ) {
-                    NavigationBarItem(
-                        selected = currentRoute == Routes.DOWNLOADS,
-                        onClick = {
-                            navController.navigate(Routes.DOWNLOADS) {
+                SoftBottomBar(
+                    currentRoute = currentRoute,
+                    onSelect = { route ->
+                        if (currentRoute != route) {
+                            navController.navigate(route) {
                                 popUpTo(Routes.DOWNLOADS) { saveState = true }
                                 launchSingleTop = true
                                 restoreState = true
                             }
-                        },
-                        icon = { Icon(Icons.Filled.Download, contentDescription = null) },
-                        label = { Text(stringResource(R.string.tab_downloads)) },
-                        colors = navItemColors(),
-                    )
-                    NavigationBarItem(
-                        selected = currentRoute == Routes.BROWSER,
-                        onClick = {
-                            navController.navigate(Routes.BROWSER) {
-                                popUpTo(Routes.DOWNLOADS) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(Icons.Filled.Language, contentDescription = null) },
-                        label = { Text(stringResource(R.string.tab_browser)) },
-                        colors = navItemColors(),
-                    )
-                    NavigationBarItem(
-                        selected = currentRoute == Routes.SETTINGS,
-                        onClick = {
-                            navController.navigate(Routes.SETTINGS) {
-                                popUpTo(Routes.DOWNLOADS) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                        label = { Text(stringResource(R.string.tab_settings)) },
-                        colors = navItemColors(),
-                    )
-                    }
-                }
+                        }
+                    },
+                )
             }
         },
     ) { padding ->
@@ -320,33 +313,107 @@ fun RakhshNavHost(container: AppContainer) {
     }
 
     if (askForNotifications) {
-        AlertDialog(
-            onDismissRequest = { askForNotifications = false },
-            title = { Text(stringResource(R.string.permission_notif_title)) },
-            text = { Text(stringResource(R.string.permission_notif_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    askForNotifications = false
-                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }) {
-                    Text(stringResource(R.string.permission_notif_allow))
-                }
+        SoftDialog(
+            onDismiss = { askForNotifications = false },
+            title = stringResource(R.string.permission_notif_title),
+            body = stringResource(R.string.permission_notif_body),
+            confirmText = stringResource(R.string.permission_notif_allow),
+            onConfirm = {
+                askForNotifications = false
+                askPermissionAfterDialog = true
             },
-            dismissButton = {
-                TextButton(onClick = { askForNotifications = false }) {
-                    Text(stringResource(R.string.permission_notif_later))
-                }
+            dismissText = stringResource(R.string.permission_notif_later),
+        )
+    }
+
+    if (showBlockedHint) {
+        SoftDialog(
+            onDismiss = { showBlockedHint = false },
+            title = stringResource(R.string.permission_blocked_title),
+            body = stringResource(R.string.permission_blocked_body),
+            confirmText = stringResource(R.string.permission_open_settings),
+            onConfirm = {
+                showBlockedHint = false
+                container.lock.armInternalRoundTrip()
+                context.openNotificationSettings()
             },
+            dismissText = stringResource(R.string.permission_notif_later),
         )
     }
 }
 
-/** One pill look for the active tab, matching the soft card language of the pages. */
+/** The bottom bar: three quiet tabs, the active one wrapped in a mint outlined pill. */
 @Composable
-private fun navItemColors() = androidx.compose.material3.NavigationBarItemDefaults.colors(
-    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-)
+private fun SoftBottomBar(
+    currentRoute: String?,
+    onSelect: (String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val items = listOf(
+        Triple(Routes.DOWNLOADS, Icons.Filled.Download, R.string.tab_downloads),
+        Triple(Routes.BROWSER, Icons.Filled.Language, R.string.tab_browser),
+        Triple(Routes.SETTINGS, Icons.Filled.Settings, R.string.tab_settings),
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(scheme.surface)
+            .navigationBarsPadding(),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(scheme.outlineVariant),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEach { (route, icon, label) ->
+                val selected = currentRoute == route
+                val shape = RoundedCornerShape(18.dp)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(shape)
+                        .background(
+                            if (selected) {
+                                Brush.verticalGradient(
+                                    listOf(scheme.surface, scheme.primaryContainer.copy(alpha = 0.9f)),
+                                )
+                            } else {
+                                Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                            },
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (selected) scheme.primary.copy(alpha = 0.5f) else Color.Transparent,
+                            shape = shape,
+                        )
+                        .clickable { onSelect(route) }
+                        .padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (selected) scheme.primary else scheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = stringResource(label),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) scheme.primary else scheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
