@@ -37,6 +37,10 @@ data class DownloadEntity(
     val referer: String? = null,
     /** Sent as Cookie; lets a link from a logged-in page keep working. */
     val cookies: String? = null,
+    /** Wait for Wi-Fi before this one starts, even if the global setting allows mobile data. */
+    val wifiOnly: Boolean = false,
+    /** Wait for the charger before this one starts, independent of the schedule. */
+    val chargeOnly: Boolean = false,
 )
 
 @Entity(

@@ -533,4 +533,29 @@
     <string name="add_speed_desc">So other apps still get their share of the connection.</string>
     <string name="add_subtitle">Paste a link — Rakhsh finds its name, size and type.</string>
     <string name="add_from_clipboard">Taken from the clipboard</string>
+
+    <string name="pref_bg_speed_limit">Limit in background</string>
+    <string name="pref_bg_speed_limit_desc">Slow the queue while the app is not on screen; 0 turns it off.</string>
+    <string name="pref_part_size">Part size</string>
+    <string name="pref_part_size_desc">Smaller parts split small files more; larger parts make fewer requests.</string>
+    <string name="part_size_256">256 KB</string>
+    <string name="part_size_512">512 KB</string>
+    <string name="part_size_1m">1 MB</string>
+    <string name="part_size_2m">2 MB</string>
+    <string name="part_size_4m">4 MB</string>
+    <string name="part_size_8m">8 MB</string>
+    <string name="add_wifi_only">Only on Wi-Fi</string>
+    <string name="add_wifi_only_desc">Wait for Wi-Fi before this download starts.</string>
+    <string name="add_charge_only">Only while charging</string>
+    <string name="add_charge_only_desc">Wait for the charger before this download starts.</string>
+    <string name="item_wait_title">Start conditions</string>
+    <string name="item_wifi_only">Wait for Wi-Fi</string>
+    <string name="item_wifi_only_desc">Only start or resume while on Wi-Fi.</string>
+    <string name="item_charge_only">Wait for charging</string>
+    <string name="item_charge_only_desc">Only start or resume while the charger is plugged in.</string>
+    <string name="row_started">Started %1$s</string>
+    <string name="row_finished">Finished %1$s</string>
+    <string name="tag_wifi_only">Wi-Fi only</string>
+    <string name="tag_charge_only">Charging only</string>
+    <string name="detail_finished">Finished at</string>
 </resources>

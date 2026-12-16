@@ -33,6 +33,9 @@ data class DownloadItem(
     val partsTotal: Int,
     val errorMessage: String?,
     val createdAt: Long,
+    val completedAt: Long? = null,
+    val wifiOnly: Boolean = false,
+    val chargeOnly: Boolean = false,
     /** One entry per connection, in file order; empty until the engine has planned the split. */
     val parts: List<PartSlice> = emptyList(),
 ) {
@@ -63,6 +66,9 @@ data class DownloadItem(
             partsTotal = live?.partsTotal ?: 0,
             errorMessage = entity.errorMessage,
             createdAt = entity.createdAt,
+            completedAt = entity.completedAt,
+            wifiOnly = entity.wifiOnly,
+            chargeOnly = entity.chargeOnly,
             parts = parts?.map { part ->
                 PartSlice(
                     progress = if (part.size > 0) {
@@ -99,4 +105,7 @@ data class DownloadRequest(
     val userAgent: String? = null,
     val referer: String? = null,
     val cookies: String? = null,
+    /** Per-link waits: start only on Wi-Fi / only while charging. */
+    val wifiOnly: Boolean = false,
+    val chargeOnly: Boolean = false,
 )

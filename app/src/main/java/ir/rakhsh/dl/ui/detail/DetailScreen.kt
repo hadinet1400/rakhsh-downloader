@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -82,6 +84,7 @@ import ir.rakhsh.dl.ui.components.CategoryBadge
 import ir.rakhsh.dl.ui.components.CategoryColors
 import ir.rakhsh.dl.ui.components.categoryVisual
 import ir.rakhsh.dl.ui.components.SegmentedProgress
+import ir.rakhsh.dl.ui.components.SoftCard
 import ir.rakhsh.dl.ui.components.SpeedChart
 import ir.rakhsh.dl.ui.components.DeleteDownloadDialog
 import ir.rakhsh.dl.ui.components.FileActionsSheet
@@ -92,6 +95,7 @@ import ir.rakhsh.dl.util.formatBytes
 import ir.rakhsh.dl.util.formatDate
 import ir.rakhsh.dl.util.formatEta
 import ir.rakhsh.dl.util.formatSpeed
+import ir.rakhsh.dl.ui.settings.SwitchRow
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -175,8 +179,10 @@ fun DetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(bottom = 24.dp),
         ) {
             val heroColor = CategoryColors.of(entity!!.category)
             val (heroIcon, _) = categoryVisual(entity!!.category)
@@ -335,11 +341,33 @@ fun DetailScreen(
 
             InfoRow(label = stringResource(R.string.detail_server), value = hostOf(entity!!.url))
             InfoRow(label = stringResource(R.string.detail_created), value = formatDate(entity!!.createdAt))
+            entity!!.completedAt?.let {
+                InfoRow(label = stringResource(R.string.detail_finished), value = formatDate(it))
+            }
             entity!!.localPath?.let {
                 InfoRow(
                     label = stringResource(R.string.detail_path),
                     value = FileActions.locationLabel(context, entity!!),
                 )
+            }
+
+            if (status != DownloadStatus.COMPLETED) {
+                Spacer(Modifier.height(12.dp))
+                SoftCard {
+                    SwitchRow(
+                        title = stringResource(R.string.item_wifi_only),
+                        description = stringResource(R.string.item_wifi_only_desc),
+                        checked = entity!!.wifiOnly,
+                        onChange = { viewModel.setWaitFlags(wifiOnly = it, chargeOnly = entity!!.chargeOnly) },
+                    )
+                    HorizontalDivider()
+                    SwitchRow(
+                        title = stringResource(R.string.item_charge_only),
+                        description = stringResource(R.string.item_charge_only_desc),
+                        checked = entity!!.chargeOnly,
+                        onChange = { viewModel.setWaitFlags(wifiOnly = entity!!.wifiOnly, chargeOnly = it) },
+                    )
+                }
             }
 
             if (status == DownloadStatus.COMPLETED) {

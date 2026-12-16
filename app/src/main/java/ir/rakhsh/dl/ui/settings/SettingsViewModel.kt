@@ -53,6 +53,14 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         container.settings.setSpeedLimitKbps(value)
     }
 
+    fun setBackgroundSpeedLimit(value: Int) = viewModelScope.launch {
+        container.settings.setBackgroundSpeedLimitKbps(value)
+    }
+
+    fun setPartSize(value: Int) = viewModelScope.launch {
+        container.settings.setPartSizeKb(value)
+    }
+
     fun setSmartSplit(value: Boolean) = viewModelScope.launch {
         container.settings.setSmartSplit(value)
     }

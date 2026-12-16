@@ -533,4 +533,29 @@
     <string name="add_speed_desc">برای اینکه بقیهٔ برنامه‌ها هم به اینترنت برسند.</string>
     <string name="add_subtitle">لینک را بچسبان؛ نام و حجم و نوع را خود رخش پیدا می‌کند.</string>
     <string name="add_from_clipboard">از کلیپ‌بورد خوانده شد</string>
+
+    <string name="pref_bg_speed_limit">محدودیت سرعت در پس‌زمینه</string>
+    <string name="pref_bg_speed_limit_desc">وقتی برنامه روی صفحه نیست صف آرام‌تر حرکت کند؛ صفر یعنی خاموش.</string>
+    <string name="pref_part_size">اندازهٔ قطعه</string>
+    <string name="pref_part_size_desc">قطعهٔ کوچک‌تر فایل‌های کوچک را بیشتر تقسیم می‌کند؛ قطعهٔ بزرگ‌تر درخواست کمتری می‌فرستد.</string>
+    <string name="part_size_256">۲۵۶ کیلوبایت</string>
+    <string name="part_size_512">۵۱۲ کیلوبایت</string>
+    <string name="part_size_1m">۱ مگابایت</string>
+    <string name="part_size_2m">۲ مگابایت</string>
+    <string name="part_size_4m">۴ مگابایت</string>
+    <string name="part_size_8m">۸ مگابایت</string>
+    <string name="add_wifi_only">فقط با وای‌فای</string>
+    <string name="add_wifi_only_desc">این دانلود تا وصل شدن وای‌فای شروع نمی‌شود.</string>
+    <string name="add_charge_only">فقط هنگام شارژ</string>
+    <string name="add_charge_only_desc">این دانلود تا وصل شدن شارژر شروع نمی‌شود.</string>
+    <string name="item_wait_title">شرایط شروع</string>
+    <string name="item_wifi_only">فقط با وای‌فای</string>
+    <string name="item_wifi_only_desc">فقط با وای‌فای شروع یا ادامه بده.</string>
+    <string name="item_charge_only">فقط هنگام شارژ</string>
+    <string name="item_charge_only_desc">فقط وقتی شارژر وصل است شروع یا ادامه بده.</string>
+    <string name="row_started">شروع %1$s</string>
+    <string name="row_finished">پایان %1$s</string>
+    <string name="tag_wifi_only">فقط وای‌فای</string>
+    <string name="tag_charge_only">فقط شارژر</string>
+    <string name="detail_finished">زمان پایان</string>
 </resources>

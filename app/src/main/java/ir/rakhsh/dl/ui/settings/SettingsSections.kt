@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -161,6 +162,40 @@ fun DownloadSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                             "${settings.speedLimitKbps / 1024} MB/s"
                         },
                         onChange = { viewModel.setSpeedLimit((it * 1024).roundToInt()) },
+                    )
+                    HorizontalDivider()
+                    SliderRow(
+                        title = stringResource(R.string.pref_bg_speed_limit),
+                        description = stringResource(R.string.pref_bg_speed_limit_desc),
+                        value = settings.backgroundSpeedLimitKbps / 1024f,
+                        range = 0f..20f,
+                        steps = 19,
+                        valueLabel = if (settings.backgroundSpeedLimitKbps == 0) {
+                            stringResource(R.string.unlimited)
+                        } else {
+                            "${settings.backgroundSpeedLimitKbps / 1024} MB/s"
+                        },
+                        onChange = { viewModel.setBackgroundSpeedLimit((it * 1024).roundToInt()) },
+                    )
+                    HorizontalDivider()
+                    ChoiceRow(
+                        title = stringResource(R.string.pref_part_size),
+                        options = listOf(
+                            256 to R.string.part_size_256,
+                            512 to R.string.part_size_512,
+                            1024 to R.string.part_size_1m,
+                            2048 to R.string.part_size_2m,
+                            4096 to R.string.part_size_4m,
+                            8192 to R.string.part_size_8m,
+                        ),
+                        selected = settings.partSizeKb,
+                        onSelect = { viewModel.setPartSize(it) },
+                    )
+                    Text(
+                        text = stringResource(R.string.pref_part_size_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                     )
                 }
             }
@@ -961,8 +996,10 @@ fun BackupSettingsScreen(container: AppContainer, onBack: () -> Unit) {
         },
     ) { inner ->
         LazyColumn(
-            modifier = Modifier.padding(inner),
-            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier
+                .padding(inner)
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(bottom = 28.dp, top = 4.dp, start = 16.dp, end = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {

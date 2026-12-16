@@ -15,6 +15,7 @@ import ir.rakhsh.dl.engine.dash.DashManifest
 import ir.rakhsh.dl.engine.hls.HlsDownloader
 import ir.rakhsh.dl.engine.hls.HlsManifest
 import ir.rakhsh.dl.storage.StorageManager
+import ir.rakhsh.dl.util.ForegroundState
 import ir.rakhsh.dl.util.NetworkState
 import ir.rakhsh.dl.util.PowerState
 import ir.rakhsh.dl.util.SchedulePolicy
@@ -62,6 +63,7 @@ class DownloadManager(
     private val hls: HlsDownloader,
     private val dash: DashDownloader,
     private val power: PowerState = PowerState(context),
+    private val foreground: ForegroundState = ForegroundState(context),
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -112,13 +114,12 @@ class DownloadManager(
             while (isActive) {
                 delay(SCHEDULE_TICK_MS)
                 val config = settings.settings.first()
-                if (!config.scheduleEnabled) continue
-
-                if (scheduleReady(config)) {
-                    pump()
-                } else if (jobs.isNotEmpty()) {
-                    pauseAll()
+                if (config.scheduleEnabled && !scheduleReady(config)) {
+                    if (jobs.isNotEmpty()) pauseAll()
+                    continue
                 }
+                // Also picks up rows waiting for Wi-Fi or the charger on their own.
+                pump()
             }
         }
     }
@@ -165,6 +166,8 @@ class DownloadManager(
                 userAgent = request.userAgent?.takeIf { it.isNotBlank() },
                 referer = request.referer?.takeIf { it.isNotBlank() },
                 cookies = request.cookies?.takeIf { it.isNotBlank() },
+                wifiOnly = request.wifiOnly,
+                chargeOnly = request.chargeOnly,
             ),
         )
         pump()
@@ -291,6 +294,7 @@ class DownloadManager(
             for (entity in pending) {
                 if (running >= config.maxConcurrent) break
                 if (jobs.containsKey(entity.id)) continue
+                if (!entityReady(entity)) continue
                 launchJob(entity, config)
                 running++
             }
@@ -306,6 +310,17 @@ class DownloadManager(
 
     private fun networkReady(config: AppSettings): Boolean =
         !config.wifiOnly || network.isUnmetered()
+
+    /** A single row may wait for Wi-Fi or the charger even when the global settings allow it. */
+    private fun entityReady(entity: DownloadEntity): Boolean =
+        (!entity.wifiOnly || network.isUnmetered()) &&
+            (!entity.chargeOnly || power.isCharging())
+
+    /** Changes the per-download waits from the detail page and re-checks the queue. */
+    suspend fun setWaitFlags(id: Long, wifiOnly: Boolean, chargeOnly: Boolean) {
+        dao.updateWaitFlags(id, wifiOnly, chargeOnly)
+        pump()
+    }
 
     /** The queue only moves inside the allowed window and, if asked, while charging. */
     private fun scheduleReady(config: AppSettings): Boolean {
@@ -443,6 +458,9 @@ class DownloadManager(
                     retryAttempts = config.retryAttempts,
                     bufferSize = config.bufferSizeKb * 1024,
                     userAgent = config.userAgent,
+                    partSizeBytes = config.partSizeKb * 1024L,
+                    backgroundSpeedLimitBps = config.backgroundSpeedLimitKbps * 1024L,
+                    isForeground = { foreground.isForeground },
                 ),
                 callbacks = callbacks,
             )

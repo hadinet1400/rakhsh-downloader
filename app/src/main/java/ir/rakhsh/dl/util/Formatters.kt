@@ -39,3 +39,9 @@ fun formatDate(epochMillis: Long): String {
     val format = java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.US)
     return format.format(java.util.Date(epochMillis))
 }
+
+/** Compact timestamp for the download row, where space is tight. */
+fun formatShortDateTime(epochMillis: Long): String {
+    val format = java.text.SimpleDateFormat("MM/dd HH:mm", Locale.US)
+    return format.format(java.util.Date(epochMillis))
+}

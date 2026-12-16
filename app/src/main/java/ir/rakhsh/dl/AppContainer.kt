@@ -15,6 +15,7 @@ import ir.rakhsh.dl.engine.dash.DashDownloader
 import ir.rakhsh.dl.security.AppLockController
 import ir.rakhsh.dl.engine.hls.HlsDownloader
 import ir.rakhsh.dl.storage.StorageManager
+import ir.rakhsh.dl.util.ForegroundState
 import ir.rakhsh.dl.util.NetworkMonitor
 import ir.rakhsh.dl.util.NetworkState
 import java.util.concurrent.TimeUnit
@@ -54,6 +55,7 @@ class AppContainer(context: Context) {
     /** PIN and fingerprint gate; read synchronously by the activity. */
     val lock: AppLockController by lazy { AppLockController(appContext) }
     val network: NetworkState by lazy { NetworkState(appContext) }
+    val foreground: ForegroundState by lazy { ForegroundState(appContext) }
 
     /** Shared HTTP stack; the proxy is applied per request from the user's settings. */
     val clients: ClientHolder by lazy { ClientHolder(baseClient, settings) }
@@ -81,6 +83,7 @@ class AppContainer(context: Context) {
             appContext, dao, settings, engine, storage, notifier, network, probe,
             HlsDownloader(appContext, clients),
             DashDownloader(appContext, clients),
+            foreground = foreground,
         )
     }
 

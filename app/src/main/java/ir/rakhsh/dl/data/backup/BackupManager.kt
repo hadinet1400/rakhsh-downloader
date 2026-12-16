@@ -185,6 +185,8 @@ class BackupManager(
         put("bufferKb", value.bufferSizeKb)
         put("wifiOnly", value.wifiOnly)
         put("speedLimitKbps", value.speedLimitKbps)
+        put("backgroundSpeedLimitKbps", value.backgroundSpeedLimitKbps)
+        put("partSizeKb", value.partSizeKb)
         put("smartSplit", value.smartSplit)
         put("autoResume", value.autoResume)
         put("userAgentMode", value.userAgentMode.name)
@@ -220,6 +222,10 @@ class BackupManager(
             wifiOnly = json.optBoolean("wifiOnly", defaults.wifiOnly),
             speedLimitKbps = json.optInt("speedLimitKbps", defaults.speedLimitKbps)
                 .coerceIn(0, 50_000),
+            backgroundSpeedLimitKbps =
+                json.optInt("backgroundSpeedLimitKbps", defaults.backgroundSpeedLimitKbps)
+                    .coerceIn(0, 50_000),
+            partSizeKb = json.optInt("partSizeKb", defaults.partSizeKb).coerceIn(256, 8192),
             smartSplit = json.optBoolean("smartSplit", defaults.smartSplit),
             autoResume = json.optBoolean("autoResume", defaults.autoResume),
             userAgentMode = parseEnum(enumOf("userAgentMode"), defaults.userAgentMode),

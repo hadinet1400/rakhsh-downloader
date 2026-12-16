@@ -60,6 +60,10 @@ data class AppSettings(
     val bufferSizeKb: Int = 64,
     val wifiOnly: Boolean = false,
     val speedLimitKbps: Int = 0,
+    /** Lower cap used while the app is in the background; 0 disables the extra limit. */
+    val backgroundSpeedLimitKbps: Int = 0,
+    /** Smallest slice of a file, in KB; bigger parts mean fewer requests per file. */
+    val partSizeKb: Int = 1024,
     val smartSplit: Boolean = true,
     val autoResume: Boolean = true,
     val userAgentMode: UserAgentMode = UserAgentMode.DEFAULT,
@@ -121,6 +125,8 @@ class SettingsRepository(private val context: Context) {
         val BUFFER = intPreferencesKey("buffer_size_kb")
         val WIFI_ONLY = booleanPreferencesKey("wifi_only")
         val SPEED_LIMIT = intPreferencesKey("speed_limit_kbps")
+        val BG_SPEED_LIMIT = intPreferencesKey("background_speed_limit_kbps")
+        val PART_SIZE = intPreferencesKey("part_size_kb")
         val SMART_SPLIT = booleanPreferencesKey("smart_split")
         val AUTO_RESUME = booleanPreferencesKey("auto_resume")
         val UA_MODE = stringPreferencesKey("ua_mode")
@@ -169,6 +175,8 @@ class SettingsRepository(private val context: Context) {
                 bufferSizeKb = p[Keys.BUFFER] ?: 64,
                 wifiOnly = p[Keys.WIFI_ONLY] ?: false,
                 speedLimitKbps = p[Keys.SPEED_LIMIT] ?: 0,
+                backgroundSpeedLimitKbps = p[Keys.BG_SPEED_LIMIT] ?: 0,
+                partSizeKb = p[Keys.PART_SIZE] ?: 1024,
                 smartSplit = p[Keys.SMART_SPLIT] ?: true,
                 autoResume = p[Keys.AUTO_RESUME] ?: true,
                 userAgentMode = enumOf(p[Keys.UA_MODE], UserAgentMode.DEFAULT),
@@ -226,6 +234,13 @@ class SettingsRepository(private val context: Context) {
     suspend fun setWifiOnly(value: Boolean) = edit { it[Keys.WIFI_ONLY] = value }
 
     suspend fun setSpeedLimitKbps(value: Int) = edit { it[Keys.SPEED_LIMIT] = value.coerceIn(0, 50_000) }
+
+    suspend fun setBackgroundSpeedLimitKbps(value: Int) =
+        edit { it[Keys.BG_SPEED_LIMIT] = value.coerceIn(0, 50_000) }
+
+    suspend fun setPartSizeKb(value: Int) = edit {
+        it[Keys.PART_SIZE] = value.coerceIn(256, 8192)
+    }
 
     suspend fun setSmartSplit(value: Boolean) = edit { it[Keys.SMART_SPLIT] = value }
 
@@ -315,6 +330,8 @@ class SettingsRepository(private val context: Context) {
         p[Keys.BUFFER] = value.bufferSizeKb
         p[Keys.WIFI_ONLY] = value.wifiOnly
         p[Keys.SPEED_LIMIT] = value.speedLimitKbps
+        p[Keys.BG_SPEED_LIMIT] = value.backgroundSpeedLimitKbps
+        p[Keys.PART_SIZE] = value.partSizeKb
         p[Keys.SMART_SPLIT] = value.smartSplit
         p[Keys.AUTO_RESUME] = value.autoResume
         p[Keys.UA_MODE] = value.userAgentMode.name

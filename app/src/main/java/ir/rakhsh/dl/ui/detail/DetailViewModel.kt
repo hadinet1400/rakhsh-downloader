@@ -48,6 +48,11 @@ class DetailViewModel(
 
     fun cancel() = viewModelScope.launch { container.manager.cancel(id) }
 
+    /** Flips the per-download "Wi-Fi only" / "charging only" waits. */
+    fun setWaitFlags(wifiOnly: Boolean, chargeOnly: Boolean) = viewModelScope.launch {
+        container.manager.setWaitFlags(id, wifiOnly, chargeOnly)
+    }
+
     /** Saves the per-download server profile; the next connection uses it. */
     fun saveProfile(userAgent: String?, referer: String?, cookies: String?) =
         viewModelScope.launch {

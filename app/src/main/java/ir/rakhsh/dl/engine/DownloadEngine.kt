@@ -27,7 +27,24 @@ data class EngineConfig(
     val retryAttempts: Int = 4,
     val bufferSize: Int = 64 * 1024,
     val userAgent: String? = null,
+    /** Smallest slice a range-capable file is cut into. */
+    val partSizeBytes: Long = PartPlanner.MIN_CHUNK_BYTES,
+    /** Lower cap applied while the app is in the background; 0 means "same as foreground". */
+    val backgroundSpeedLimitBps: Long = 0,
+    val isForeground: () -> Boolean = { true },
 )
+
+/** Foreground wins; otherwise the smaller of the two caps applies. */
+internal fun effectiveSpeedLimit(
+    foregroundBps: Long,
+    backgroundBps: Long,
+    foreground: Boolean,
+): Long = when {
+    foreground -> foregroundBps
+    backgroundBps <= 0 -> foregroundBps
+    foregroundBps <= 0 -> backgroundBps
+    else -> minOf(foregroundBps, backgroundBps)
+}
 
 data class EngineMetadata(
     val fileName: String,
@@ -131,7 +148,13 @@ class DownloadEngine(
         callbacks.onStatus(DownloadStatus.DOWNLOADING)
 
         val moved = AtomicLong(parts.sumOf { it.downloaded })
-        val limiter = RateLimiter(config.speedLimitBps)
+        val limiter = RateLimiter {
+            effectiveSpeedLimit(
+                foregroundBps = config.speedLimitBps,
+                backgroundBps = config.backgroundSpeedLimitBps,
+                foreground = config.isForeground(),
+            )
+        }
         val cursor = AtomicInteger(0)
         val inFlight = ConcurrentHashMap.newKeySet<Int>()
         var finished = false
@@ -251,6 +274,7 @@ class DownloadEngine(
             connections = config.connections,
             smartSplit = config.smartSplit,
             rangesSupported = ranges,
+            minChunkBytes = config.partSizeBytes,
         ).mapIndexed { index, range ->
             MutablePart(downloadId, index, range.first, range.last, 0, false)
         }

@@ -61,4 +61,33 @@ class PartPlannerTest {
         assertTrue(ranges.size >= 8)
         assertEquals(total, ranges.sumOf { it.last - it.first + 1 })
     }
+
+    @Test
+    fun `smaller part size splits the file into more pieces`() {
+        val total = 8L * 1024 * 1024
+        val oneMb = PartPlanner.plan(total, connections = 8, smartSplit = true, rangesSupported = true)
+        val small = PartPlanner.plan(
+            total,
+            connections = 8,
+            smartSplit = true,
+            rangesSupported = true,
+            minChunkBytes = 512L * 1024,
+        )
+        assertTrue(small.size > oneMb.size)
+        assertEquals(total, small.sumOf { it.last - it.first + 1 })
+    }
+
+    @Test
+    fun `part size is clamped to the supported range`() {
+        val total = 4L * 1024 * 1024
+        val tiny = PartPlanner.plan(
+            total,
+            connections = 8,
+            smartSplit = true,
+            rangesSupported = true,
+            minChunkBytes = 1,
+        )
+        assertTrue(tiny.size <= (total / PartPlanner.SMALLEST_CHUNK_BYTES).toInt())
+        assertEquals(total, tiny.sumOf { it.last - it.first + 1 })
+    }
 }

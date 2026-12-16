@@ -130,4 +130,7 @@ interface DownloadDao {
 
     @Query("UPDATE download_parts SET downloaded = :downloaded, done = :done WHERE downloadId = :id AND idx = :idx")
     suspend fun updatePart(id: Long, idx: Int, downloaded: Long, done: Boolean)
+
+    @Query("UPDATE downloads SET wifiOnly = :wifiOnly, chargeOnly = :chargeOnly WHERE id = :id")
+    suspend fun updateWaitFlags(id: Long, wifiOnly: Boolean, chargeOnly: Boolean)
 }

@@ -55,6 +55,7 @@ import ir.rakhsh.dl.data.model.DownloadStatus
 import ir.rakhsh.dl.engine.ErrorCodes
 import ir.rakhsh.dl.util.formatBytes
 import ir.rakhsh.dl.util.formatEta
+import ir.rakhsh.dl.util.formatShortDateTime
 import ir.rakhsh.dl.util.formatSpeed
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -376,7 +377,7 @@ private fun MenuItem(label: String, destructive: Boolean = false, onClick: () ->
 private fun statusLine(item: DownloadItem): String {
     // Every row says what kind of thing it is before it says how it is doing.
     val type = fileTypeName(item.category)
-    return "$type · " + when (item.status) {
+    val state = when (item.status) {
         DownloadStatus.QUEUED -> stringResource(R.string.status_queued)
         DownloadStatus.CONNECTING -> stringResource(R.string.status_connecting)
         DownloadStatus.DOWNLOADING -> {
@@ -401,6 +402,16 @@ private fun statusLine(item: DownloadItem): String {
         DownloadStatus.FAILED -> errorLabel(item.errorMessage)
         DownloadStatus.CANCELED -> stringResource(R.string.status_canceled)
     }
+    val time = when {
+        item.status == DownloadStatus.COMPLETED && item.completedAt != null ->
+            " · " + stringResource(R.string.row_finished, formatShortDateTime(item.completedAt))
+        item.status != DownloadStatus.QUEUED && item.status != DownloadStatus.CANCELED ->
+            " · " + stringResource(R.string.row_started, formatShortDateTime(item.createdAt))
+        else -> ""
+    }
+    val wifiTag = if (item.wifiOnly) " · " + stringResource(R.string.tag_wifi_only) else ""
+    val chargeTag = if (item.chargeOnly) " · " + stringResource(R.string.tag_charge_only) else ""
+    return "$type · $state$time$wifiTag$chargeTag"
 }
 
 /** Stored errors are stable codes, so the sentence follows the UI language. */

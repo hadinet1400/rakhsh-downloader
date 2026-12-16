@@ -96,6 +96,8 @@ class AddDownloadViewModel(private val container: AppContainer) : ViewModel() {
         category: Category,
         priority: Boolean,
         speedLimitKbps: Int = 0,
+        wifiOnly: Boolean = false,
+        chargeOnly: Boolean = false,
     ): Int {
         val links = extractLinks(raw)
         if (links.isEmpty()) return 0
@@ -116,6 +118,8 @@ class AddDownloadViewModel(private val container: AppContainer) : ViewModel() {
                         mimeType = if (isFirst && hasKnown) known.mimeType else null,
                         priority = if (priority && isFirst) 1 else 0,
                         speedLimitKbps = speedLimitKbps,
+                        wifiOnly = wifiOnly,
+                        chargeOnly = chargeOnly,
                         knownLength = if (isFirst && hasKnown) known.sizeBytes else -1,
                         knownRanges = if (isFirst && hasKnown) known.resumeSupported else false,
                     ),
