@@ -1,9 +1,25 @@
 package ir.rakhsh.dl.util
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import androidx.core.content.ContextCompat
+
+/**
+ * Pure rule for the two per-download waits, kept out of the manager so it is easy to test.
+ */
+object WaitPolicy {
+
+    /** @return true when the download may move right now. */
+    fun ready(
+        wifiOnly: Boolean,
+        chargeOnly: Boolean,
+        unmetered: Boolean,
+        charging: Boolean,
+    ): Boolean = (!wifiOnly || unmetered) && (!chargeOnly || charging)
+}
 
 /**
  * Pure time-window logic, kept out of the manager so it can be reasoned about (and tested)
@@ -59,4 +75,34 @@ class PowerState(private val context: Context) {
         status == BatteryManager.BATTERY_STATUS_CHARGING ||
             status == BatteryManager.BATTERY_STATUS_FULL
     }.getOrDefault(false)
+}
+
+/**
+ * Calls back as soon as the charger is plugged or unplugged, so a "charging only" download
+ * starts (or stops) right away instead of waiting for the next minute's queue sweep.
+ */
+class PowerMonitor(context: Context, private val onChange: () -> Unit) {
+
+    private val appContext = context.applicationContext
+    private var receiver: BroadcastReceiver? = null
+
+    fun start() {
+        if (receiver != null) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }
+        val created = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) = onChange()
+        }
+        val registered = runCatching {
+            ContextCompat.registerReceiver(
+                appContext,
+                created,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }.isSuccess
+        if (registered) receiver = created
+    }
 }

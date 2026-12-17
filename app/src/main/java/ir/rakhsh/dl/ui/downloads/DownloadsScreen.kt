@@ -107,6 +107,7 @@ import ir.rakhsh.dl.ui.components.EmptyState
 import ir.rakhsh.dl.storage.DownloadsFolder
 import ir.rakhsh.dl.util.extractFirstUrl
 import ir.rakhsh.dl.util.formatSpeed
+import ir.rakhsh.dl.util.ltr
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -320,7 +321,7 @@ fun DownloadsScreen(
                                             )
                                             if (state.totalSpeed > 0) {
                                                 append(" · ")
-                                                append(formatSpeed(state.totalSpeed))
+                                                append(ltr(formatSpeed(state.totalSpeed)))
                                             }
                                         }
                                     } else {

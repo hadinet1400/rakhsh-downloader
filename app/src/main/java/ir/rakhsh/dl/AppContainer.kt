@@ -18,8 +18,10 @@ import ir.rakhsh.dl.storage.StorageManager
 import ir.rakhsh.dl.util.ForegroundState
 import ir.rakhsh.dl.util.NetworkMonitor
 import ir.rakhsh.dl.util.NetworkState
+import ir.rakhsh.dl.util.PowerMonitor
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
@@ -103,12 +105,18 @@ class AppContainer(context: Context) {
         NetworkMonitor(appContext) { online -> manager.onNetworkChanged(online) }
     }
 
+    /** Charger plug/unplug wake-up, so charging-only rows start or stop immediately. */
+    private val powerMonitor: PowerMonitor by lazy {
+        PowerMonitor(appContext) { manager.onPowerChanged() }
+    }
+
     private val scope = kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default,
     )
 
     init {
         networkMonitor.start()
+        powerMonitor.start()
         // Keep the storage folder in sync with whatever the user picked in settings.
         scope.launch {
             settings.settings.collect { current ->
@@ -116,6 +124,11 @@ class AppContainer(context: Context) {
                 categoryFoldersHolder.set(current.categoryFolders)
                 siteRulesHolder.set(current.siteFolders)
             }
+        }
+        // A settings change (Wi-Fi only, schedule window, charger-only schedule, concurrency)
+        // must take effect on the running queue right away, not on the next minute's sweep.
+        scope.launch {
+            settings.settings.drop(1).collect { manager.pump() }
         }
     }
 }

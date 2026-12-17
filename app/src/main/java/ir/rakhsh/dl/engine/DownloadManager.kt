@@ -19,6 +19,7 @@ import ir.rakhsh.dl.util.ForegroundState
 import ir.rakhsh.dl.util.NetworkState
 import ir.rakhsh.dl.util.PowerState
 import ir.rakhsh.dl.util.SchedulePolicy
+import ir.rakhsh.dl.util.WaitPolicy
 import ir.rakhsh.dl.util.categoryFor
 import ir.rakhsh.dl.util.fileNameFromUrl
 import java.io.File
@@ -84,6 +85,9 @@ class DownloadManager(
     private val _pausedAll = MutableStateFlow(false)
     val pausedAll: StateFlow<Boolean> = _pausedAll.asStateFlow()
 
+    /** Rows stopped by the global "pause all", so "resume all" never wakes a user's own pauses. */
+    private val pausedByAll = ConcurrentHashMap.newKeySet<Long>()
+
     /**
      * Fires once per finished download. The system notification is easy to miss while the
      * app is open, so the list also shows a banner with an open action.
@@ -106,18 +110,14 @@ class DownloadManager(
 
     /**
      * A minute is fine-grained enough for an hourly window and cheap enough to leave running.
-     * Outside the window active jobs are paused, so the phone stops using data until it opens.
+     * Outside the window the queue sweep parks active jobs as "waiting" (queued), so they
+     * pick up on their own the moment the window opens again — no user action needed.
      */
     private fun startScheduleTicker() {
         if (scheduleTicker?.isActive == true) return
         scheduleTicker = scope.launch {
             while (isActive) {
                 delay(SCHEDULE_TICK_MS)
-                val config = settings.settings.first()
-                if (config.scheduleEnabled && !scheduleReady(config)) {
-                    if (jobs.isNotEmpty()) pauseAll()
-                    continue
-                }
                 // Also picks up rows waiting for Wi-Fi or the charger on their own.
                 pump()
             }
@@ -200,12 +200,22 @@ class DownloadManager(
 
     suspend fun pauseAll() {
         _pausedAll.value = true
-        jobs.keys.toList().forEach { pause(it) }
+        val running = jobs.keys.toList()
+        pausedByAll.addAll(running)
+        running.forEach { pause(it) }
     }
 
+    /** Wakes only the rows that [pauseAll] stopped; a row the user paused stays paused. */
     suspend fun resumeAll() {
         _pausedAll.value = false
-        dao.requeuePaused()
+        val ids = pausedByAll.toList()
+        pausedByAll.clear()
+        ids.forEach { id ->
+            val entity = dao.getById(id) ?: return@forEach
+            if (entity.status == DownloadStatus.PAUSED) {
+                dao.updateStatus(id, DownloadStatus.QUEUED)
+            }
+        }
         pump()
     }
 
@@ -283,38 +293,114 @@ class DownloadManager(
         pumpMutex.withLock {
             if (_pausedAll.value) return@withLock
             val config = settings.settings.first()
+            val charging = power.isCharging()
+            val unmetered = network.isUnmetered()
+            val networkAllowed = !config.wifiOnly || unmetered
 
-            val allowed = scheduleReady(config)
+            val allowed = scheduleReady(config, charging)
             _waitingForSchedule.value = !allowed
-            if (!allowed) return@withLock
-            if (!networkReady(config)) return@withLock
+
+            if (!allowed) {
+                // Window closed: stop running jobs but keep them queued, not user-paused, so
+                // they continue by themselves when the window opens.
+                parkIneligibleLocked(unmetered, charging, networkAllowed, all = true)
+                return@withLock
+            }
+
+            // Global Wi-Fi rule, per-download Wi-Fi/charger waits and flag changes all land
+            // here: anything running that is no longer allowed is parked (still queued).
+            parkIneligibleLocked(unmetered, charging, networkAllowed, all = false)
+            if (!networkAllowed) return@withLock
 
             val pending = dao.pending()
             var running = jobs.size
             for (entity in pending) {
                 if (running >= config.maxConcurrent) break
                 if (jobs.containsKey(entity.id)) continue
-                if (!entityReady(entity)) continue
-                launchJob(entity, config)
+                // Re-read: the row may have been paused or re-flagged since pending() ran.
+                val fresh = dao.getById(entity.id) ?: continue
+                if (!fresh.isPending()) continue
+                if (!entityReady(fresh, unmetered, charging)) continue
+                launchJob(fresh, config)
                 running++
             }
         }
     }
 
     fun onNetworkChanged(online: Boolean) {
-        if (!online) return
         scope.launch {
-            if (settings.settings.first().autoResume) pump()
+            val config = settings.settings.first()
+            if (online && config.autoResume) {
+                pump()
+            } else {
+                // Even without automatic resume, losing Wi-Fi must stop a Wi-Fi-only job.
+                parkIneligible()
+            }
         }
     }
 
-    private fun networkReady(config: AppSettings): Boolean =
-        !config.wifiOnly || network.isUnmetered()
+    /** Charger plugged in or pulled out: start waiting rows or stop them at once. */
+    fun onPowerChanged() {
+        scope.launch {
+            pump()
+        }
+    }
+
+    private suspend fun parkIneligible() {
+        pumpMutex.withLock {
+            val config = settings.settings.first()
+            val charging = power.isCharging()
+            val unmetered = network.isUnmetered()
+            val networkAllowed = !config.wifiOnly || unmetered
+            parkIneligibleLocked(
+                unmetered = unmetered,
+                charging = charging,
+                networkAllowed = networkAllowed,
+                all = !scheduleReady(config, charging),
+            )
+        }
+    }
+
+    /** Must be called with [pumpMutex] held. */
+    private suspend fun parkIneligibleLocked(
+        unmetered: Boolean,
+        charging: Boolean,
+        networkAllowed: Boolean,
+        all: Boolean,
+    ) {
+        for (id in jobs.keys.toList()) {
+            val entity = dao.getById(id) ?: continue
+            val canStay = !all && networkAllowed &&
+                WaitPolicy.ready(entity.wifiOnly, entity.chargeOnly, unmetered, charging)
+            if (!canStay) parkForWait(id)
+        }
+    }
+
+    /**
+     * Stops a running download without marking it as user-paused: progress is already
+     * checkpointed by the engine's cancellation handler, and the row goes back to the queue
+     * so it continues automatically once its condition holds again.
+     */
+    private suspend fun parkForWait(id: Long) {
+        val job = jobs.remove(id) ?: return
+        job.cancelAndJoin()
+        withContext(NonCancellable) {
+            runCatching { dao.updateStatus(id, DownloadStatus.QUEUED) }
+        }
+        _live.update { it - id }
+        _parts.update { it - id }
+        latestParts.remove(id)
+        lastPersist.remove(id)
+    }
+
+    private fun DownloadEntity.isPending(): Boolean =
+        status == DownloadStatus.QUEUED ||
+            status == DownloadStatus.CONNECTING ||
+            status == DownloadStatus.DOWNLOADING
 
     /** A single row may wait for Wi-Fi or the charger even when the global settings allow it. */
-    private fun entityReady(entity: DownloadEntity): Boolean =
-        (!entity.wifiOnly || network.isUnmetered()) &&
-            (!entity.chargeOnly || power.isCharging())
+    private fun entityReady(entity: DownloadEntity, unmetered: Boolean, charging: Boolean): Boolean =
+        WaitPolicy.ready(entity.wifiOnly, entity.chargeOnly, unmetered, charging)
 
     /** Changes the per-download waits from the detail page and re-checks the queue. */
     suspend fun setWaitFlags(id: Long, wifiOnly: Boolean, chargeOnly: Boolean) {
@@ -323,7 +409,7 @@ class DownloadManager(
     }
 
     /** The queue only moves inside the allowed window and, if asked, while charging. */
-    private fun scheduleReady(config: AppSettings): Boolean {
+    private fun scheduleReady(config: AppSettings, charging: Boolean): Boolean {
         if (!config.scheduleEnabled) return true
         val now = Calendar.getInstance()
         val hour = now.get(Calendar.HOUR_OF_DAY)
@@ -341,7 +427,7 @@ class DownloadManager(
             endHour = config.scheduleEndHour,
             hour = hour,
         )
-        return inWindow && (!config.chargeOnly || power.isCharging())
+        return inWindow && (!config.chargeOnly || charging)
     }
 
     private fun launchJob(entity: DownloadEntity, config: AppSettings) {
@@ -367,7 +453,11 @@ class DownloadManager(
         val callbacks = object : EngineCallbacks {
             override fun onStatus(status: DownloadStatus) {
                 if (settled) return
-                scope.launch { runCatching { dao.updateStatus(entity.id, status) } }
+                scope.launch {
+                    // A cancelled or parked job must not overwrite the status someone just set.
+                    if (jobs[entity.id]?.isActive != true) return@launch
+                    runCatching { dao.updateStatus(entity.id, status) }
+                }
             }
 
             override fun onMetadata(metadata: EngineMetadata) {
@@ -487,7 +577,16 @@ class DownloadManager(
             val parts = latestParts[entity.id]
             withContext(NonCancellable) {
                 runCatching {
-                    if (parts != null) dbMutex.withLock { dao.insertParts(parts) }
+                    if (parts != null) dbMutex.withLock {
+                        dao.insertParts(parts)
+                        // Keep the row's progress in step with the saved slices, so a paused
+                        // or waiting download shows where it really stopped.
+                        dao.updateProgressOnly(
+                            id = entity.id,
+                            downloaded = parts.sumOf { it.downloaded },
+                            total = parts.maxOfOrNull { it.end + 1 } ?: entity.totalBytes,
+                        )
+                    }
                 }
             }
             throw cancelled

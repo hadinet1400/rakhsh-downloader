@@ -2,10 +2,11 @@ package ir.rakhsh.dl.ui.add
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,6 +81,7 @@ import ir.rakhsh.dl.ui.components.errorLabel
 import ir.rakhsh.dl.util.ClipboardLink
 import ir.rakhsh.dl.util.extractLinks
 import ir.rakhsh.dl.util.formatBytes
+import ir.rakhsh.dl.util.ltr
 import kotlinx.coroutines.delay
 
 /**
@@ -89,7 +91,7 @@ import kotlinx.coroutines.delay
  * it, and offer speed and queue options without turning them into a settings form. Every
  * block is a soft card so the eye follows a single column down to the start button.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddDownloadSheet(
     container: AppContainer,
@@ -343,11 +345,12 @@ fun AddDownloadSheet(
             )
             Spacer(Modifier.height(8.dp))
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+            // All seven categories must be reachable: wrap instead of scrolling them off
+            // the screen edge, where the last one was getting cut in half.
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Category.entries.forEach { option ->
                     CategoryPill(
@@ -407,7 +410,7 @@ fun AddDownloadSheet(
                             text = if (limitMb == 0f) {
                                 stringResource(R.string.unlimited)
                             } else {
-                                "${limitMb.toInt()} MB/s"
+                                ltr("${limitMb.toInt()} MB/s")
                             },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
@@ -702,7 +705,7 @@ private fun SummaryFact(label: String, value: String?, dotColor: androidx.compos
             Spacer(Modifier.width(5.dp))
         }
         Text(
-            text = if (value != null) "$label $value" else label,
+            text = if (value != null) "$label ${ltr(value)}" else label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Medium,

@@ -95,6 +95,7 @@ import ir.rakhsh.dl.util.formatBytes
 import ir.rakhsh.dl.util.formatDate
 import ir.rakhsh.dl.util.formatEta
 import ir.rakhsh.dl.util.formatSpeed
+import ir.rakhsh.dl.util.ltr
 import ir.rakhsh.dl.ui.settings.SwitchRow
 import java.util.Locale
 
@@ -241,13 +242,15 @@ fun DetailScreen(
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        text = buildString {
-                            append(formatBytes(downloaded))
-                            if (total > 0) {
-                                append(" / ")
-                                append(formatBytes(total))
-                            }
-                        },
+                        text = ltr(
+                            buildString {
+                                append(formatBytes(downloaded))
+                                if (total > 0) {
+                                    append(" / ")
+                                    append(formatBytes(total))
+                                }
+                            },
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 6.dp),
@@ -317,17 +320,17 @@ fun DetailScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatCard(
                     label = stringResource(R.string.detail_speed),
-                    value = formatSpeed(speed),
+                    value = ltr(formatSpeed(speed)),
                     modifier = Modifier.weight(1f),
                 )
                 StatCard(
                     label = stringResource(R.string.detail_remaining),
-                    value = formatEta(total - downloaded, speed) ?: "—",
+                    value = formatEta(total - downloaded, speed)?.let(::ltr) ?: "—",
                     modifier = Modifier.weight(1f),
                 )
                 StatCard(
                     label = stringResource(R.string.detail_size),
-                    value = formatBytes(total),
+                    value = ltr(formatBytes(total)),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -339,10 +342,10 @@ fun DetailScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            InfoRow(label = stringResource(R.string.detail_server), value = hostOf(entity!!.url))
-            InfoRow(label = stringResource(R.string.detail_created), value = formatDate(entity!!.createdAt))
+            InfoRow(label = stringResource(R.string.detail_server), value = ltr(hostOf(entity!!.url)))
+            InfoRow(label = stringResource(R.string.detail_created), value = ltr(formatDate(entity!!.createdAt)))
             entity!!.completedAt?.let {
-                InfoRow(label = stringResource(R.string.detail_finished), value = formatDate(it))
+                InfoRow(label = stringResource(R.string.detail_finished), value = ltr(formatDate(it)))
             }
             entity!!.localPath?.let {
                 InfoRow(
@@ -354,19 +357,23 @@ fun DetailScreen(
             if (status != DownloadStatus.COMPLETED) {
                 Spacer(Modifier.height(12.dp))
                 SoftCard {
-                    SwitchRow(
-                        title = stringResource(R.string.item_wifi_only),
-                        description = stringResource(R.string.item_wifi_only_desc),
-                        checked = entity!!.wifiOnly,
-                        onChange = { viewModel.setWaitFlags(wifiOnly = it, chargeOnly = entity!!.chargeOnly) },
-                    )
-                    HorizontalDivider()
-                    SwitchRow(
-                        title = stringResource(R.string.item_charge_only),
-                        description = stringResource(R.string.item_charge_only_desc),
-                        checked = entity!!.chargeOnly,
-                        onChange = { viewModel.setWaitFlags(wifiOnly = entity!!.wifiOnly, chargeOnly = it) },
-                    )
+                    // SoftCard is a plain Surface; without this Column the two rows are
+                    // stacked on top of each other in the same box.
+                    Column {
+                        SwitchRow(
+                            title = stringResource(R.string.item_wifi_only),
+                            description = stringResource(R.string.item_wifi_only_desc),
+                            checked = entity!!.wifiOnly,
+                            onChange = { viewModel.setWaitFlags(wifiOnly = it, chargeOnly = entity!!.chargeOnly) },
+                        )
+                        HorizontalDivider()
+                        SwitchRow(
+                            title = stringResource(R.string.item_charge_only),
+                            description = stringResource(R.string.item_charge_only_desc),
+                            checked = entity!!.chargeOnly,
+                            onChange = { viewModel.setWaitFlags(wifiOnly = entity!!.wifiOnly, chargeOnly = it) },
+                        )
+                    }
                 }
             }
 

@@ -91,9 +91,6 @@ interface DownloadDao {
     @Query("UPDATE downloads SET status = 'QUEUED' WHERE status IN ('CONNECTING', 'DOWNLOADING')")
     suspend fun requeueStale()
 
-    @Query("UPDATE downloads SET status = 'QUEUED' WHERE status = 'PAUSED'")
-    suspend fun requeuePaused()
-
     @Query("SELECT * FROM download_parts WHERE downloadId = :id ORDER BY idx ASC")
     suspend fun parts(id: Long): List<DownloadPartEntity>
 

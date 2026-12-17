@@ -85,6 +85,7 @@ import ir.rakhsh.dl.ui.components.SoftSecondaryButton
 import ir.rakhsh.dl.ui.notificationsAllowed
 import ir.rakhsh.dl.ui.openNotificationSettings
 import ir.rakhsh.dl.util.formatBytes
+import ir.rakhsh.dl.util.ltr
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -687,7 +688,7 @@ fun StorageSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     HorizontalDivider()
                     InfoRow(
                         label = stringResource(R.string.pref_free_space),
-                        value = formatBytes(viewModel.freeSpaceBytes),
+                        value = ltr(formatBytes(viewModel.freeSpaceBytes)),
                     )
                 }
             }

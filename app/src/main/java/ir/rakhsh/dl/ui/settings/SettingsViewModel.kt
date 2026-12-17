@@ -127,7 +127,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setScheduleEnabled(value: Boolean) = viewModelScope.launch {
         container.settings.setScheduleEnabled(value)
-        if (value) container.manager.pump() else container.manager.resumeAll()
+        // Never resumeAll here: that would wake rows the user paused on purpose.
+        container.manager.pump()
     }
 
     fun setScheduleStart(value: Int) = viewModelScope.launch {

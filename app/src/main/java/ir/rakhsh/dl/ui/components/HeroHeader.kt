@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import ir.rakhsh.dl.R
 import ir.rakhsh.dl.util.formatBytes
 import ir.rakhsh.dl.util.formatSpeed
+import ir.rakhsh.dl.util.ltr
 
 /**
  * The status card at the top of the list.
@@ -87,7 +88,7 @@ fun HeroHeader(
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = stringResource(R.string.free_space_summary, formatBytes(freeSpaceBytes)),
+                text = stringResource(R.string.free_space_summary, ltr(formatBytes(freeSpaceBytes))),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
             )
@@ -163,7 +164,7 @@ fun HeroHeader(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = if (running) formatSpeed(speedBps) else stringResource(R.string.hero_paused_caption),
+                text = if (running) ltr(formatSpeed(speedBps)) else stringResource(R.string.hero_paused_caption),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = if (running) scheme.primary else scheme.onSurface,
@@ -232,7 +233,7 @@ fun HeroHeader(
                 )
                 HeroStat(
                     icon = Icons.Filled.Storage,
-                    value = formatBytes(freeSpaceBytes),
+                    value = ltr(formatBytes(freeSpaceBytes)),
                     label = stringResource(R.string.hero_stat_free),
                     emphasized = false,
                     modifier = Modifier.weight(1f),

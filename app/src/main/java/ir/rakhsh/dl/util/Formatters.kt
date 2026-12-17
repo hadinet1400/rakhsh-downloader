@@ -2,6 +2,12 @@ package ir.rakhsh.dl.util
 
 import java.util.Locale
 
+/**
+ * Wraps a number/unit run in a left-to-right isolate so "2.7 MB" does not come out as
+ * "MB 2.7" when it sits inside an RTL paragraph. The markers are invisible.
+ */
+fun ltr(text: String): String = "\u2066$text\u2069"
+
 fun formatBytes(bytes: Long): String {
     if (bytes < 0) return "—"
     if (bytes < 1024) return "$bytes B"

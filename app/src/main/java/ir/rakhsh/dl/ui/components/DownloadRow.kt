@@ -57,6 +57,7 @@ import ir.rakhsh.dl.util.formatBytes
 import ir.rakhsh.dl.util.formatEta
 import ir.rakhsh.dl.util.formatShortDateTime
 import ir.rakhsh.dl.util.formatSpeed
+import ir.rakhsh.dl.util.ltr
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -382,31 +383,34 @@ private fun statusLine(item: DownloadItem): String {
         DownloadStatus.CONNECTING -> stringResource(R.string.status_connecting)
         DownloadStatus.DOWNLOADING -> {
             val eta = formatEta(item.total - item.downloaded, item.speedBps)
-            val etaLabel = if (eta != null) " · ${stringResource(R.string.eta_left, eta)}" else ""
-            val sizeLabel = if (item.total > 0) " · ${formatBytes(item.total)}" else ""
+            val etaLabel = if (eta != null) " · ${stringResource(R.string.eta_left, ltr(eta))}" else ""
+            val sizeLabel = if (item.total > 0) " · ${ltr(formatBytes(item.total))}" else ""
             val partsLabel = if (item.parts.size > 1) {
                 " · ${stringResource(R.string.parts_progress, item.partsDone, item.partsTotal)}"
             } else {
                 ""
             }
-            "${formatSpeed(item.speedBps)}$etaLabel$sizeLabel$partsLabel"
+            "${ltr(formatSpeed(item.speedBps))}$etaLabel$sizeLabel$partsLabel"
         }
 
         DownloadStatus.PAUSED -> {
-            val totalLabel = if (item.total > 0) " / ${formatBytes(item.total)}" else ""
-            "${stringResource(R.string.status_paused)} · ${formatBytes(item.downloaded)}$totalLabel"
+            val sizeText = buildString {
+                append(formatBytes(item.downloaded))
+                if (item.total > 0) append(" / ${formatBytes(item.total)}")
+            }
+            "${stringResource(R.string.status_paused)} · ${ltr(sizeText)}"
         }
 
-        DownloadStatus.COMPLETED -> formatBytes(item.total)
+        DownloadStatus.COMPLETED -> ltr(formatBytes(item.total))
 
         DownloadStatus.FAILED -> errorLabel(item.errorMessage)
         DownloadStatus.CANCELED -> stringResource(R.string.status_canceled)
     }
     val time = when {
         item.status == DownloadStatus.COMPLETED && item.completedAt != null ->
-            " · " + stringResource(R.string.row_finished, formatShortDateTime(item.completedAt))
+            " · " + stringResource(R.string.row_finished, ltr(formatShortDateTime(item.completedAt)))
         item.status != DownloadStatus.QUEUED && item.status != DownloadStatus.CANCELED ->
-            " · " + stringResource(R.string.row_started, formatShortDateTime(item.createdAt))
+            " · " + stringResource(R.string.row_started, ltr(formatShortDateTime(item.createdAt)))
         else -> ""
     }
     val wifiTag = if (item.wifiOnly) " · " + stringResource(R.string.tag_wifi_only) else ""

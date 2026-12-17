@@ -20,6 +20,7 @@ import ir.rakhsh.dl.storage.buildOpenFileIntent
 import ir.rakhsh.dl.security.LockStore
 import ir.rakhsh.dl.util.formatBytes
 import ir.rakhsh.dl.util.formatSpeed
+import ir.rakhsh.dl.util.ltr
 import java.util.Locale
 
 class Notifier(private val context: Context, private val lock: LockStore? = null) {
@@ -88,7 +89,7 @@ class Notifier(private val context: Context, private val lock: LockStore? = null
             } else if (!showProgress) {
                 append(context.getString(R.string.status_downloading))
             } else {
-                append(formatSpeed(speedBps))
+                append(ltr(formatSpeed(speedBps)))
                 if (totalBytes > 0) {
                     append(" · ")
                     append(
@@ -175,7 +176,7 @@ class Notifier(private val context: Context, private val lock: LockStore? = null
                     context.getString(R.string.notif_complete_title, fileName)
                 },
             )
-            .setContentText(formatBytes(size))
+            .setContentText(ltr(formatBytes(size)))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setSilent(!sound)
